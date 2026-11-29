@@ -41,6 +41,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+from fastapi.middleware.gzip import GZipMiddleware
+app.add_middleware(GZipMiddleware, minimum_size=2000)   # el grafo pesa ~940 KB en JSON; comprimido ~10 veces menos
 
 PROJECT_ID = "procontacto-claude"
 DATASET    = "qa_agent"
@@ -657,6 +659,38 @@ def _refrescar_grafo(agent, project):
         _GRAPH_REFRESCANDO.discard((agent, project))
 
 
+_FOTOS_BUCKET = os.environ.get("CORTEX_BUCKET", "")
+
+
+def _foto_blob(cache_key):
+    from google.cloud import storage
+    return storage.Client(project=os.environ.get("KNOWLEDGE_PROJECT", "procontacto-agents-knowledge")).bucket(
+        _FOTOS_BUCKET).blob(f"cache/graph-{cache_key[0]}-{cache_key[1]}.json")
+
+
+def _foto_leer(cache_key):
+    if not _FOTOS_BUCKET:
+        return None
+    try:
+        return _json_mod.loads(_foto_blob(cache_key).download_as_text())
+    except Exception as e:                                              # noqa: BLE001
+        print(f"[cortex] sin foto guardada de {cache_key}: {str(e)[:120]}", flush=True)
+        return None
+
+
+def _foto_guardar(cache_key, graph):
+    if not _FOTOS_BUCKET or not isinstance(graph, dict):
+        return
+    import threading
+
+    def _subir():
+        try:
+            _foto_blob(cache_key).upload_from_string(_json_mod.dumps(graph), content_type="application/json")
+        except Exception as e:                                          # noqa: BLE001
+            print(f"[cortex] no pude guardar la foto de {cache_key}: {str(e)[:120]}", flush=True)
+    threading.Thread(target=_subir, daemon=True).start()
+
+
 @app.on_event("startup")
 def _calentar_grafos():
     import threading
@@ -677,6 +711,11 @@ def get_graph(project: str = Query("ALL"), agent: str = Query("qa"), _fresco: bo
         })
     cache_key = (agent, project)
     _hit = _GRAPH_CACHE.get(cache_key)
+    if not _hit and not _fresco:
+        # Instancia recién despertada: la última foto guardada sale ya, BigQuery se consulta por detrás.
+        guardado = _foto_leer(cache_key)
+        if guardado:
+            _GRAPH_CACHE[cache_key] = _hit = (0, guardado)
     if _hit and not _fresco:
         # Lo vencido se sirve igual y se renueva en segundo plano: nadie espera a BigQuery.
         if (_time.time() - _hit[0]) >= _GRAPH_TTL_S and cache_key not in _GRAPH_REFRESCANDO:
@@ -766,6 +805,7 @@ def get_graph(project: str = Query("ALL"), agent: str = Query("qa"), _fresco: bo
             "skill_rows": len(skill_rows), "demo": False
         }
         _GRAPH_CACHE[cache_key] = (__import__("time").time(), graph)
+        _foto_guardar(cache_key, graph)
         return graph
 
     except Exception as e:
