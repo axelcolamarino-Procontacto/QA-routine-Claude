@@ -113,9 +113,19 @@ def build():
                           coalesce(ultima_aplicacion, last_used) ultima, created_at creada, project proyecto
                    from {K}.agent_skills`"""):
         apr[norm(r["agente"]) or "qa"].append(r)
-    for r in q(f"""select 'implementer' agente, id, titulo, hacer detalle, tipo, estado, coalesce(usos,0) usos,
-                          0 utiles, 0 danina, cast(null as timestamp) ultima, created_at creada, project proyecto
-                   from {G}.n_leccion` where agente='implementer'"""):
+    IMPL = os.environ.get("IMPL_SKILLS_TABLA", "procontacto-agents-implementer.impl_agent")
+    for r in q(f"""with uso as (
+                     select skill_id, count(*) n, countif(evento='confirmada') conf, countif(evento='inyectada') iny, max(ts) ultima
+                     from `{IMPL}.skills_por_run` group by 1)
+                   select 'implementer' agente, s.skill_id id, coalesce(s.cuando, s.title) titulo,
+                          coalesce(s.hacer, s.description) detalle, s.tipo,
+                          if(not ifnull(s.active, false), 'retirada', coalesce(s.estado, case when s.verificacion in ('verificada','aprobada')
+                             then 'activa' when s.verificacion = 'por_verificar' then 'propuesta' else 'retirada' end)) estado,
+                          coalesce(u.n, 0) usos, coalesce(s.utiles, 0) utiles, coalesce(s.danina, 0) danina,
+                          greatest(coalesce(u.ultima, timestamp '2000-01-01'), coalesce(s.ultima_aplicacion, timestamp '2000-01-01')) ultima_raw,
+                          s.created_at creada, s.project proyecto, coalesce(u.conf,0) conf, coalesce(u.iny,0) iny
+                   from `{IMPL}.agent_skills` s left join uso u using (skill_id)"""):
+        r["ultima"] = None if r["ultima_raw"].year == 2000 else r["ultima_raw"]
         apr["implementer"].append(r)
     for r in q(f"""select 'devops' agente, id, coalesce(cuando, error) titulo, coalesce(hacer, arreglo) detalle, tipo, estado,
                           coalesce(usos,0) usos, coalesce(utiles,0) utiles, coalesce(danina,0) danina,
@@ -150,7 +160,8 @@ def build():
         nodos_a = [{
             "id": str(r["id"]), "t": clean(r["titulo"], 120), "d": clean(r["detalle"], 300), "tipo": r["tipo"] or "lección",
             "estado": r["estado"] or "sin estado", "usos": int(r["usos"] or 0), "utiles": int(r["utiles"] or 0),
-            "danina": int(r["danina"] or 0), "ultima": iso(r["ultima"]), "p": r["proyecto"], "h": heat(r["ultima"], r["estado"]),
+            "danina": int(r["danina"] or 0), "ultima": iso(r["ultima"]),
+            "conf": int(r.get("conf") or 0), "iny": int(r.get("iny") or 0), "p": r["proyecto"], "h": heat(r["ultima"], r["estado"]),
         } for r in L]
         nodos_a.sort(key=lambda x: (-x["usos"], x["t"]))
         porp = defaultdict(lambda: {"n": 0, "n30": 0, "rel": defaultdict(int), "ej": [], "ultima": None})

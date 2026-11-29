@@ -1,390 +1,289 @@
 <title>Cortex de los agentes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
-/* Layout: barra superior con migas de pan; cada nivel ocupa el lienzo; panel lateral de detalle */
-:root{
-  --bg:#f3f4f7; --panel:#ffffff; --panel-2:#eef0f5; --line:#dcdfe8; --fg:#1b2030; --muted:#5d6479; --faint:#8a90a3;
-  --hot:#e8742a; --warm:#d9a33a; --cold:#7b8fb8; --never:#c3c7d3; --retired:#e3e5ec;
-  --analyst:#7c5cd6; --implementer:#c9822b; --qa:#1d9a82; --devops:#2f74c9; --auditor:#c54f72; --improver:#8b8f9c;
-  --ok:#1d9a62; --bad:#cf3f3f; --focus:#2f74c9;
-  --display:"Sora",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0f1320; --panel:#161b2b; --panel-2:#1d2336; --line:#2a3148; --fg:#e7e9f1; --muted:#a0a7bd; --faint:#6f7690;
-  --hot:#ff8a3d; --warm:#e8b552; --cold:#6f86b8; --never:#3a4159; --retired:#262c40;
+/* Lienzo completo: la red ocupa la pantalla; controles flotantes arriba y panel de detalle a la derecha */
+:root{color-scheme:dark;
+  --bg:#111318; --glass:rgba(30,32,40,.9); --line:#2c303c; --fg:#e4e6ed; --muted:#a3a8b8; --faint:#6c7183;
+  --hot:#ff8a3d; --warm:#f0b44f; --cold:#5f78a8; --never:#3b4052; --retired:#262a35;
   --analyst:#a48bff; --implementer:#f0a64a; --qa:#3cc9a8; --devops:#5b9cf0; --auditor:#ef7a9b; --improver:#9ba0b0;
-  --ok:#43c487; --bad:#ff6b6b; --focus:#5b9cf0; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0f1320; --panel:#161b2b; --panel-2:#1d2336; --line:#2a3148; --fg:#e7e9f1; --muted:#a0a7bd; --faint:#6f7690;
-  --hot:#ff8a3d; --warm:#e8b552; --cold:#6f86b8; --never:#3a4159; --retired:#262c40;
-  --analyst:#a48bff; --implementer:#f0a64a; --qa:#3cc9a8; --devops:#5b9cf0; --auditor:#ef7a9b; --improver:#9ba0b0;
-  --ok:#43c487; --bad:#ff6b6b; --focus:#5b9cf0; color-scheme:dark}
+  --proj:#c9cde0; --story:#e8e9f2; --ok:#43c487; --bad:#ff6b6b; --accent:#8c7cff;
+  --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:12.5px/1.45 var(--body)}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.drag{cursor:grabbing}
 button{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto}
-header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 0 12px;border-bottom:1px solid var(--line)}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
-.brand{font-family:var(--display);font-weight:600;font-size:18px;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
-.brand i{width:10px;height:10px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 4px color-mix(in srgb,var(--hot) 25%,transparent)}
-nav.crumbs{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-nav.crumbs button{background:none;border:1px solid transparent;border-radius:8px;padding:4px 10px;cursor:pointer;color:var(--muted)}
-nav.crumbs button[aria-current="page"]{color:var(--fg);background:var(--panel);border-color:var(--line)}
-nav.crumbs span{color:var(--faint)}
-.snap{margin-left:auto;color:var(--faint);font-family:var(--mono);font-size:12px}
-h2{font-family:var(--display);font-weight:600;font-size:22px;margin:22px 0 4px;text-wrap:balance}
-.lead{color:var(--muted);margin:0 0 16px;max-width:75ch}
-.grid{display:grid;gap:16px}
-.g-main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
-@media (max-width:860px){.g-main{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-.card h3{margin:0 0 2px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.card .sub{color:var(--faint);font-size:12px;margin:0 0 10px}
-svg text{fill:var(--fg)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{background:none;border:0;padding:4px 10px;cursor:pointer;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--panel-2);color:var(--fg)}
-.agent-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 6px;border-radius:10px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
-.agent-row:hover{background:var(--panel-2)}
-.dot{width:12px;height:12px;border-radius:50%}
-.agent-row b{font-weight:600}
-.agent-row small{display:block;color:var(--faint);font-size:12px}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.spark{display:block}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:12.5px;color:var(--muted);cursor:pointer}
-.chip[aria-pressed="true"]{color:var(--fg);border-color:var(--fg)}
-.stat{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 14px}
-.stat div{min-width:110px}
-.stat b{display:block;font-family:var(--display);font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
-.stat span{color:var(--muted);font-size:12px}
-.regions{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (max-width:860px){.regions{grid-template-columns:minmax(0,1fr)}}
-.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:6px 0 12px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-.bar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:12.5px;padding:3px 0}
-.bar .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-.bar .trk{height:8px;background:var(--panel-2);border-radius:4px;overflow:hidden;position:relative}
-.bar .trk i{position:absolute;inset:0 auto 0 0;border-radius:4px}
-.empty{color:var(--muted);padding:18px;border:1px dashed var(--line);border-radius:12px;text-align:center}
-.drawer{position:sticky;top:76px}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:12.5px;margin:10px 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar-top{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.bar-top>*{pointer-events:auto}
+.glass{background:var(--glass);border:1px solid rgba(255,255,255,.07);border-radius:8px;backdrop-filter:blur(10px);box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.brand{display:flex;align-items:center;gap:8px;height:32px;padding:0 11px;font-weight:600}
+.brand i{width:8px;height:8px;border-radius:50%;background:var(--hot);box-shadow:0 0 10px var(--hot)}
+.brand small{font-weight:400;color:var(--faint)}
+.chips{display:flex;gap:4px;padding:3px;flex-wrap:wrap}
+.chip{border:0;background:none;border-radius:6px;height:26px;padding:0 9px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip:hover{background:rgba(255,255,255,.06);color:var(--fg)}
+.chip[aria-pressed="true"]{background:rgba(255,255,255,.1);color:var(--fg)}
+.chip i{width:8px;height:8px;border-radius:50%}
+.stats{height:32px;display:flex;align-items:center;padding:0 11px;color:var(--faint);font-family:var(--mono);font-size:11px;margin-left:auto}
+.stats a{color:var(--muted);margin-left:8px}
+input[type=search]{height:32px;width:180px;padding:0 10px;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:var(--glass);color:var(--fg);font:inherit}
+.legend{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:8px 10px;display:flex;flex-direction:column;gap:6px;max-width:calc(100vw - 24px)}
+.legend .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.legend .t{color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;margin-right:4px}
+.panel{position:fixed;z-index:6;top:calc(56px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px));width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 80px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;padding:14px}
+.panel h2{font-size:15px;margin:0 0 2px;display:flex;align-items:center;gap:8px}
+.panel h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin:14px 0 6px;font-weight:500}
+.panel p{margin:0 0 6px;color:var(--muted)}
+.panel .x{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--faint);cursor:pointer;font-size:16px;width:28px;height:28px;border-radius:6px}
+.panel .x:hover{background:rgba(255,255,255,.07);color:var(--fg)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 2px}
+.kpis b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpis span{color:var(--faint);font-size:11px}
+.hb{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) auto;gap:8px;align-items:center;padding:2px 0;font-size:11.5px}
+.hb .l{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .k{height:6px;border-radius:3px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}
+.hb .k i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.hb .n{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:11.5px;margin:8px 0}
 .kv dt{color:var(--faint)} .kv dd{margin:0}
-.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--panel-2);color:var(--muted)}
-.list{display:flex;flex-direction:column;gap:2px;max-height:520px;overflow:auto}
-.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
-.li:hover,.li[aria-current="true"]{background:var(--panel-2)}
-.li small{color:var(--faint);display:block;font-size:11.5px}
-.mini-dots{display:flex;gap:3px;align-items:center}
-.mini-dots i{width:8px;height:8px;border-radius:50%}
-input[type=search]{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:var(--fg);font:inherit;margin:0 0 8px}
-.tl-wrap{overflow-x:auto}
-.ev{display:grid;grid-template-columns:110px 14px minmax(0,1fr);gap:10px;padding:8px 4px;border-top:1px solid var(--line);font-size:13px}
-.ev time{font-family:var(--mono);font-size:11.5px;color:var(--faint)}
-.ev .who{font-size:12px;color:var(--muted)}
-.ev.sel{background:var(--panel-2);border-radius:8px}
-.tip{position:fixed;pointer-events:none;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
-.note{font-size:12px;color:var(--faint);margin-top:10px}
-.flow{stroke-dasharray:6 10}
-@media (prefers-reduced-motion:no-preference){.flow{animation:flow 1.6s linear infinite}@keyframes flow{to{stroke-dashoffset:-32}}
-  .pulse{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.25}}}
+.ev{display:grid;grid-template-columns:10px minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:11.5px}
+.ev .w{color:var(--faint);font-size:10.5px}
+.ev i{width:8px;height:8px;border-radius:50%;margin-top:4px}
+.link{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;text-decoration:underline}
+#tip{position:fixed;z-index:9;pointer-events:none;padding:7px 9px;max-width:300px;font-size:11.5px}
+#tip b{display:block}
+#tip span{color:var(--muted)}
+#loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--bg);color:var(--muted)}
+#loading::before{content:"";width:16px;height:16px;border:2px solid #333;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.captura .bar-top .chips, body.captura input[type=search], body.captura .panel, body.captura .stats a{display:none}
+@media (max-width:640px){.panel{top:auto;bottom:12px;max-height:55vh;width:calc(100vw - 24px)} .legend{display:none} input[type=search]{width:120px}}
 </style>
 
-<div class="wrap">
-  <header class="top">
-    <div class="brand"><i aria-hidden="true"></i>Cortex</div>
-    <nav class="crumbs" aria-label="Niveles">
-      <button data-go="constelacion">1 · Constelación</button><span>›</span>
-      <button data-go="cerebro">2 · Cerebro</button><span>›</span>
-      <button data-go="trabajo">3 · Trabajo</button>
-    </nav>
-    <div class="snap"><span id="snap">cargando datos…</span> · <a href="/grafo" style="color:var(--muted)">grafo clásico</a></div>
-  </header>
-  <main id="view"></main>
+<canvas id="c" aria-label="Red de los agentes: cada punto es un aprendizaje, un proyecto o una historia conectada a su agente"></canvas>
+<div class="bar-top">
+  <div class="brand glass"><i aria-hidden="true"></i>Cortex <small>cerebro de los agentes</small></div>
+  <div class="chips glass" id="agents" role="group" aria-label="Enfocar agente"></div>
+  <div class="chips glass" id="layers" role="group" aria-label="Capas"></div>
+  <input type="search" id="q" placeholder="Buscar: IMPRLT-19, permiso…" aria-label="Buscar en la red">
+  <div class="stats glass"><span id="snap">cargando…</span><a href="/grafo">grafo clásico</a></div>
 </div>
-<div class="tip" id="tip" hidden></div>
+<div class="legend glass" id="legend"></div>
+<aside class="panel glass" id="panel" hidden></aside>
+<div id="tip" class="glass" hidden></div>
+<div id="loading">Armando la red…</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script>
-const AG = {
-  analyst:{n:"Analyst"}, implementer:{n:"Implementer"}, qa:{n:"QA"},
-  devops:{n:"DevOps"}, auditor:{n:"Auditor"}, improver:{n:"Improver"}
-};
-const ORDER = ["analyst","implementer","qa","devops","auditor","improver"];
-const HEAT = {caliente:"últimos 7 días", tibio:"últimos 30 días", frio:"hace más de 30 días", nunca:"nunca usado", retirado:"retirado"};
-const HEATVAR = {caliente:"--hot", tibio:"--warm", frio:"--cold", nunca:"--never", retirado:"--retired"};
-const KIND = {request:"pedido", result:"respuesta", handoff:"pase", note:"nota", estado:"estado", "veredicto":"veredicto", "ejecución":"ejecución", loop_fail:"falla del ciclo", finding:"hallazgo"};
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const col = a => css("--"+(AG[a]?a:"improver"));
-const $ = s => document.querySelector(s);
-const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const tidy = s => String(s||"").replace(/MENSAJE DEL \w+ \([^)]*\):\s*/g,"").replace(/\(\s*[\d.,]*\s*USD?\s*\)/gi,"").replace(/\*\*/g,"").replace(/\s+/g," ").trim();
-const fmtAgo = iso => { if(!iso) return "sin registro"; const h=(D.now-new Date(iso))/36e5;
-  if(h<1) return "hace "+Math.max(1,Math.round(h*60))+" min"; if(h<48) return "hace "+Math.round(h)+" h"; return "hace "+Math.round(h/24)+" días"; };
-const fmtDate = iso => iso ? new Date(iso).toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "—";
-let D = null, state = {view:"constelacion", agent:"qa", issue:null, win:"n7", heat:null, sel:null};
+const AG={analyst:"Analyst",implementer:"Implementer",qa:"QA",devops:"DevOps",auditor:"Auditor",improver:"Improver"};
+const ORDER=Object.keys(AG);
+const HEAT={caliente:"usado en 7 días",tibio:"usado en 30 días",frio:"hace más de 30 días",nunca:"nunca usado",retirado:"retirado"};
+const KIND={request:"pedido",result:"respuesta",handoff:"pase",note:"nota",estado:"estado",veredicto:"veredicto","ejecución":"ejecución"};
+const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL={}; ORDER.forEach(a=>COL[a]=cssv("--"+a));
+const HC={caliente:cssv("--hot"),tibio:cssv("--warm"),frio:cssv("--cold"),nunca:cssv("--never"),retirado:cssv("--retired")};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tidy=s=>String(s||"").replace(/MENSAJE DEL \w+ \([^)]*\):\s*/g,"").replace(/\(\s*[\d.,]*\s*USD?\s*\)/gi,"").replace(/\*\*/g,"").replace(/\s+/g," ").trim();
+const CAPTURA=new URLSearchParams(location.search).has("captura");
+if(CAPTURA) document.body.classList.add("captura");
+let D,NOW,nodes=[],links=[],sim,tr=d3.zoomIdentity,focus=null,sel=null,hover=null,heatOff=new Set(),q="";
+const layers={aprendizajes:true,proyectos:true,historias:true,retirados:false};
+const ago=iso=>{if(!iso)return"sin registro";const h=(NOW-new Date(iso))/36e5;return h<1?"hace "+Math.max(1,Math.round(h*60))+" min":h<48?"hace "+Math.round(h)+" h":"hace "+Math.round(h/24)+" días"};
+const fdate=iso=>iso?new Date(iso).toLocaleString("es-MX",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
 
-const tip = $("#tip");
-function showTip(e, html){ tip.innerHTML = html; tip.hidden = false;
-  const r = tip.getBoundingClientRect(); let x = e.clientX+14, y = e.clientY+14;
-  if(x+r.width>innerWidth-8) x = e.clientX-r.width-14; if(y+r.height>innerHeight-8) y = e.clientY-r.height-14;
-  tip.style.left = x+"px"; tip.style.top = y+"px"; }
-const hideTip = () => tip.hidden = true;
+const cv=$("#c"),ctx=cv.getContext("2d");let W=0,H=0,DPR=1;
+function size(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;}
+addEventListener("resize",()=>{size();draw()});
 
-function route(){
-  const h = decodeURIComponent(location.hash.slice(1));
-  if(h.startsWith("cerebro-")){ state.view="cerebro"; state.agent=h.slice(8)||"qa"; }
-  else if(h.startsWith("trabajo-")){ state.view="trabajo"; state.issue=h.slice(8); }
-  else if(h==="cerebro"||h==="trabajo") state.view=h;
-  else state.view="constelacion";
-  render(); scrollTo(0,0);
-}
-function go(view, arg){ location.hash = view==="constelacion" ? "constelacion" : view+(arg?"-"+arg:""); }
-document.querySelectorAll("[data-go]").forEach(b => b.onclick = () =>
-  go(b.dataset.go, b.dataset.go==="cerebro"?state.agent : b.dataset.go==="trabajo"?state.issue:null));
-
-function render(){
-  document.querySelectorAll("[data-go]").forEach(b => b.setAttribute("aria-current", b.dataset.go===state.view?"page":"false"));
-  hideTip();
-  ({constelacion:viewConst, cerebro:viewBrain, trabajo:viewWork})[state.view]();
-}
-
-/* ---------------- Nivel 1 ---------------- */
-function viewConst(){
-  const A = D.agentes, L = D.enlaces;
-  $("#view").innerHTML = `
-  <h2>Quién trabaja con quién</h2>
-  <p class="lead">Cada flecha es un pase de trabajo entre agentes (pedidos, respuestas y entregas). El grosor es la cantidad de pases; el círculo crece con la actividad. Tocá un agente para ver su cerebro.</p>
-  <div class="grid g-main">
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <h3>Constelación</h3>
-        <div class="seg" role="group" aria-label="Ventana"><button data-w="n7">7 días</button><button data-w="n30">30 días</button></div>
-      </div>
-      <div style="overflow-x:auto"><svg id="const" viewBox="0 0 760 520" style="width:100%;min-width:520px;display:block"></svg></div>
-    </div>
-    <div class="grid" style="align-content:start">
-      <div class="card"><h3>Agentes</h3><p class="sub">Eventos por día, últimos 30 días</p><div id="alist"></div></div>
-      <div class="card"><h3>Pases más intensos</h3><p class="sub" id="psub"></p><div id="plist"></div></div>
-    </div>
-  </div>`;
-  document.querySelectorAll("[data-w]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.w===state.win);
-    b.onclick = () => { state.win=b.dataset.w; viewConst(); }; });
-
-  const W=760,H=520,cx=W/2,cy=H/2+6,R=190;
-  const pos = {}; ORDER.forEach((a,i)=>{ const t=-Math.PI/2+i*2*Math.PI/ORDER.length; pos[a]=[cx+R*Math.cos(t), cy+R*Math.sin(t)]; });
-  const maxE = d3.max(ORDER,a=>A[a].eventos30)||1;
-  const rad = a => 18 + 26*Math.sqrt((A[a].eventos30||0)/maxE);
-  const w = state.win, maxL = d3.max(L,l=>l[w])||1;
-  const svg = d3.select("#const");
-  svg.append("defs").selectAll("marker").data(ORDER).join("marker").attr("id",a=>"m-"+a).attr("viewBox","0 0 10 10")
-    .attr("refX",8).attr("refY",5).attr("markerWidth",5).attr("markerHeight",5).attr("orient","auto")
-    .append("path").attr("d","M1 1L9 5L1 9z").attr("fill",a=>col(a));
-  const links = L.filter(l=>l[w]>0);
-  const g = svg.append("g");
-  links.forEach(l=>{
-    const [x1,y1]=pos[l.de],[x2,y2]=pos[l.a]; const dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy);
-    const ux=dx/d,uy=dy/d, r1=rad(l.de)+4,r2=rad(l.a)+8;
-    const sx=x1+ux*r1, sy=y1+uy*r1, ex=x2-ux*r2, ey=y2-uy*r2;
-    const mx=(sx+ex)/2 - uy*40, my=(sy+ey)/2 + ux*40;
-    const sw = 1+9*Math.sqrt(l[w]/maxL);
-    const p = `M${sx},${sy} Q${mx},${my} ${ex},${ey}`;
-    const tipHtml = `<b>${AG[l.de].n} → ${AG[l.a].n}</b><br><span class="num">${l.n7}</span> pases en 7 días · <span class="num">${l.n30}</span> en 30<br>`+
-      Object.entries(l.tipos).slice(0,4).map(([k,v])=>`${KIND[k]||k}: <span class="num">${v}</span>`).join(" · ");
-    g.append("path").attr("d",p).attr("fill","none").attr("stroke",col(l.de)).attr("stroke-opacity",.28).attr("stroke-width",sw);
-    g.append("path").attr("d",p).attr("fill","none").attr("stroke",col(l.de)).attr("stroke-width",Math.max(1.2,sw/3))
-      .attr("class","flow").attr("marker-end",`url(#m-${l.de})`);
-    g.append("path").attr("d",p).attr("fill","none").attr("stroke","transparent").attr("stroke-width",Math.max(14,sw+8)).style("cursor","help")
-      .on("mousemove",e=>showTip(e,tipHtml)).on("mouseleave",hideTip);
+function build(){
+  nodes=[];links=[];const byId={};
+  const add=n=>{byId[n.id]=n;nodes.push(n);return n};
+  ORDER.forEach(a=>add({id:"ag:"+a,t:"agente",a,r:16+10*Math.sqrt((D.agentes[a].eventos30||0)/1000),name:AG[a]}));
+  const proj={};
+  ORDER.forEach(a=>(D.cerebro[a].conocimiento||[]).forEach(c=>{
+    if(!c.p||c.p==="—")return;
+    const id="p:"+c.p;(proj[c.p]||(proj[c.p]=add({id,t:"proyecto",name:c.p,n:0,agentes:{},h:c.h,r:0}))).n+=c.n;
+    proj[c.p].agentes[a]=c; links.push({s:"ag:"+a,t:id,k:"conoce",w:c.n});
+  }));
+  Object.values(proj).forEach(p=>p.r=4+Math.min(14,Math.sqrt(p.n)/2.2));
+  ORDER.forEach(a=>(D.cerebro[a].aprendizajes||[]).forEach(l=>{
+    const n=add({id:"l:"+a+":"+l.id,t:"aprendizaje",a,name:l.t,d:l,h:l.h,r:1.6+Math.min(5,Math.sqrt(l.usos||0)*0.55)});
+    const p=l.p&&proj[String(l.p).toUpperCase()];
+    links.push({s:p?p.id:"ag:"+a,t:n.id,k:"aprendio",a});
+    if(p) links.push({s:"ag:"+a,t:n.id,k:"aprendio-debil",a,ghost:true});
+  }));
+  (D.trabajos||[]).forEach(w=>{
+    const n=add({id:"h:"+w.issue,t:"historia",name:w.issue,d:w,r:3.2});
+    w.agentes.forEach(a=>links.push({s:"ag:"+a,t:n.id,k:"trabajo",a}));
+    const p=proj[String(w.proyecto||"").toUpperCase()];if(p)links.push({s:p.id,t:n.id,k:"de-proyecto"});
   });
-  const n = svg.append("g").selectAll("g").data(ORDER).join("g").attr("transform",a=>`translate(${pos[a]})`)
-    .style("cursor","pointer").attr("tabindex",0).attr("role","button").attr("aria-label",a=>"Ver cerebro de "+AG[a].n)
-    .on("click",(e,a)=>go("cerebro",a)).on("keydown",(e,a)=>{ if(e.key==="Enter") go("cerebro",a); })
-    .on("mousemove",(e,a)=>showTip(e,`<b>${AG[a].n}</b><br><span class="num">${A[a].eventos7}</span> eventos en 7 días<br>Último: ${fmtAgo(A[a].ultimo)}`))
-    .on("mouseleave",hideTip);
-  const recent = a => A[a].ultimo && (D.now-new Date(A[a].ultimo))<24*36e5;
-  n.filter(recent).append("circle").attr("r",a=>rad(a)+7).attr("fill","none").attr("stroke",a=>col(a)).attr("stroke-width",2).attr("class","pulse");
-  n.append("circle").attr("r",rad).attr("fill",a=>col(a)).attr("fill-opacity",a=>A[a].eventos30?0.9:0.25)
-    .attr("stroke",css("--panel")).attr("stroke-width",3);
-  n.append("text").attr("text-anchor","middle").attr("dy","0.35em").style("font-family","var(--display)").style("font-weight",600)
-    .style("font-size","13px").style("fill","#fff").text(a=>AG[a].n);
-  n.append("text").attr("text-anchor","middle").attr("y",a=>rad(a)+20).style("font-size","11.5px").style("fill","var(--muted)")
-    .text(a=>A[a].eventos30?fmtAgo(A[a].ultimo):"sin actividad");
-  svg.append("text").attr("x",16).attr("y",H-14).style("font-size","11.5px").style("fill","var(--faint)")
-    .text("Anillo latiendo = actuó en las últimas 24 h");
-
-  $("#alist").innerHTML = ORDER.map(a=>`<button class="agent-row" data-a="${a}">
-      <i class="dot" style="background:${col(a)}"></i>
-      <span><b>${AG[a].n}</b><small>${A[a].eventos7} eventos en 7 días · ${fmtAgo(A[a].ultimo)}</small></span>
-      <svg class="spark" width="96" height="26" data-s="${a}"></svg></button>`).join("");
-  document.querySelectorAll(".agent-row").forEach(b=>b.onclick=()=>go("cerebro",b.dataset.a));
-  ORDER.forEach(a=>{ const s=d3.select(`[data-s="${a}"]`), v=A[a].dias, m=d3.max(v)||1;
-    s.selectAll("rect").data(v).join("rect").attr("x",(d,i)=>i*3.2).attr("width",2.4).attr("y",d=>26-Math.max(1,24*d/m))
-      .attr("height",d=>Math.max(1,24*d/m)).attr("rx",1).attr("fill",col(a)).attr("opacity",(d,i)=>i>=23?1:.45); });
-
-  const top = [...L].sort((a,b)=>b[w]-a[w]).slice(0,6);
-  $("#psub").textContent = w==="n7"?"Últimos 7 días":"Últimos 30 días";
-  const mx = d3.max(top,l=>l[w])||1;
-  $("#plist").innerHTML = top.map(l=>`<div class="bar"><span class="lbl">${AG[l.de].n} → ${AG[l.a].n}</span>
-    <span class="trk"><i style="width:${100*l[w]/mx}%;background:${col(l.de)}"></i></span><span class="num">${l[w]}</span></div>`).join("");
+  (D.enlaces||[]).forEach(e=>{if(e.n30)links.push({s:"ag:"+e.de,t:"ag:"+e.a,k:"pase",w:e.n30,w7:e.n7,a:e.de,d:e})});
+  links.forEach(l=>{l.source=byId[l.s];l.target=byId[l.t]});
+  links=links.filter(l=>l.source&&l.target);
 }
 
-/* ---------------- Nivel 2 ---------------- */
-function viewBrain(){
-  const a = AG[state.agent]?state.agent:"qa", B = D.cerebro[a], ap = B.aprendizajes;
-  const cnt = k => ap.filter(x=>x.h===k).length;
-  const usados30 = cnt("caliente")+cnt("tibio");
-  const trabajos = D.trabajos.filter(t=>t.agentes.includes(a)).slice(0,14);
-  $("#view").innerHTML = `
-  <h2 style="display:flex;align-items:center;gap:10px"><i class="dot" style="background:${col(a)};width:14px;height:14px"></i>Cerebro de ${AG[a].n}</h2>
-  <p class="lead">Lo que el agente aprendió, lo que sabe de cada proyecto, las herramientas que usa y en qué estuvo trabajando. El color dice cuándo lo usó por última vez: lo que nunca se enciende es candidato a podar.</p>
-  <div class="chips" role="group" aria-label="Agente">${ORDER.map(x=>`<button class="chip" data-ag="${x}" aria-pressed="${x===a}">${AG[x].n}</button>`).join("")}</div>
-  ${ap.length||B.conocimiento.length||B.acciones.length ? `
-  <div class="stat">
-    <div><b>${ap.length}</b><span>aprendizajes guardados</span></div>
-    <div><b style="color:var(--hot)">${usados30}</b><span>usados en 30 días</span></div>
-    <div><b style="color:var(--faint)">${cnt("nunca")}</b><span>nunca usados</span></div>
-    <div><b>${B.conocimiento.length}</b><span>proyectos que conoce</span></div>
-    <div><b>${d3.sum(B.conocimiento,c=>c.n)}</b><span>hechos registrados</span></div>
-  </div>
-  <div class="legend">${Object.keys(HEAT).map(k=>`<button class="chip" data-heat="${k}" aria-pressed="${state.heat===k}"><i style="background:var(${HEATVAR[k]})"></i>${HEAT[k]} · ${cnt(k)}</button>`).join("")}</div>
-  <div class="grid g-main">
-    <div class="grid regions">
-      <div class="card"><h3>Aprendizajes</h3><p class="sub">Lecciones, recetas y atajos. Tamaño = veces aplicada.</p><svg id="rA" style="width:100%;display:block"></svg></div>
-      <div class="card"><h3>Conocimiento</h3><p class="sub">Hechos que registró por proyecto.</p><svg id="rC" style="width:100%;display:block"></svg></div>
-      <div class="card"><h3>Herramientas</h3><p class="sub">Acciones vigiladas por las barreras, histórico.</p><div id="rH"></div></div>
-      <div class="card"><h3>Trabajo</h3><p class="sub">Estados que reportó en 30 días.</p><div id="rT"></div></div>
-    </div>
-    <div class="grid" style="align-content:start">
-      <div class="card drawer" id="det"><h3>Detalle</h3><p class="sub">Tocá un punto o un proyecto para ver qué es.</p></div>
-      <div class="card"><h3>Trabajos recientes</h3><p class="sub">Historias donde participó. Abrí una para ver la ejecución.</p>
-        <div class="list">${trabajos.map(t=>`<button class="li" data-i="${t.issue}"><span><b>${t.issue}</b><small>${t.eventos.length} eventos · ${fmtAgo(t.fin)}</small></span>
-        <span class="mini-dots">${t.agentes.map(x=>`<i style="background:${col(x)}" title="${AG[x]?.n||x}"></i>`).join("")}</span></button>`).join("")||'<p class="sub">Sin trabajos con historia en 30 días.</p>'}</div></div>
-    </div>
-  </div>` : `<div class="empty">
-    <p><b>${AG[a].n} no deja su cerebro en BigQuery todavía.</b></p>
-    <p>Hay <span class="num">${D.agentes[a].eventos30}</span> eventos suyos en 30 días, pero ni lecciones, ni hechos, ni acciones vigiladas con su nombre. Para verlo acá tiene que escribir en <code>agent_skills</code> o <code>grafo.relaciones</code> con <code>agente='${a}'</code>.</p></div>
-    <div class="card" style="margin-top:16px"><h3>Trabajos recientes</h3><div class="list">${trabajos.map(t=>`<button class="li" data-i="${t.issue}"><span><b>${t.issue}</b><small>${t.eventos.length} eventos · ${fmtAgo(t.fin)}</small></span></button>`).join("")||'<p class="sub">Sin trabajos con historia en 30 días.</p>'}</div></div>`}`;
-  document.querySelectorAll("[data-ag]").forEach(b=>b.onclick=()=>{ state.heat=null; go("cerebro",b.dataset.ag); });
-  document.querySelectorAll("[data-heat]").forEach(b=>b.onclick=()=>{ state.heat = state.heat===b.dataset.heat?null:b.dataset.heat; viewBrain(); });
-  document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>go("trabajo",b.dataset.i));
-  if(!(ap.length||B.conocimiento.length||B.acciones.length)) return;
-
-  // Aprendizajes: campo de puntos empaquetado
-  const svgA = d3.select("#rA"), WA = 520;
-  const maxU = d3.max(ap,x=>x.usos)||1;
-  const nodes = ap.map(x=>({...x, r: 3.2+7*Math.sqrt(x.usos/maxU)}));
-  const pack = d3.packSiblings(nodes.map(x=>({...x})));
-  const ext = d3.max(pack,p=>Math.hypot(p.x,p.y)+p.r)||10;
-  const sc = (WA/2-8)/ext, HA = WA*0.82;
-  svgA.attr("viewBox",`0 0 ${WA} ${HA}`);
-  svgA.append("g").attr("transform",`translate(${WA/2},${HA/2}) scale(${Math.min(sc, (HA/2-8)/ext)})`)
-    .selectAll("circle").data(pack).join("circle").attr("cx",p=>p.x).attr("cy",p=>p.y).attr("r",p=>p.r*0.9)
-    .attr("fill",p=>css(HEATVAR[p.h])).attr("opacity",p=>!state.heat||state.heat===p.h?1:.12).style("cursor","pointer")
-    .on("mousemove",(e,p)=>showTip(e,`<b>${esc(p.t)}</b><br>${esc(p.tipo)} · ${esc(p.estado)} · aplicada ${p.usos} veces`))
-    .on("mouseleave",hideTip).on("click",(e,p)=>detail(`
-      <h3>Aprendizaje</h3><p style="font-weight:600;margin:6px 0">${esc(p.t)}</p>
-      <p style="margin:0;color:var(--muted)">${esc(p.d)}</p>
-      <dl class="kv"><dt>Tipo</dt><dd>${esc(p.tipo)}</dd><dt>Estado</dt><dd>${esc(p.estado)}</dd>
-      <dt>Aplicada</dt><dd class="num">${p.usos} veces</dd><dt>Útil / dañina</dt><dd class="num">${p.utiles} / ${p.danina}</dd>
-      <dt>Última vez</dt><dd>${p.ultima?fmtDate(p.ultima)+" ("+fmtAgo(p.ultima)+")":"sin registro de uso"}</dd><dt>Proyecto</dt><dd>${esc(p.p||"todos")}</dd></dl>
-      <span class="pill" style="background:var(${HEATVAR[p.h]});color:#fff">${HEAT[p.h]}</span>`));
-
-  // Conocimiento: burbujas por proyecto
-  const C = B.conocimiento, svgC = d3.select("#rC"), WC=520, HC=WC*0.82;
-  svgC.attr("viewBox",`0 0 ${WC} ${HC}`);
-  if(C.length){
-    const root = d3.pack().size([WC,HC]).padding(6)(d3.hierarchy({children:C}).sum(c=>c.n));
-    const leaf = svgC.selectAll("g").data(root.leaves()).join("g").attr("transform",d=>`translate(${d.x},${d.y})`).style("cursor","pointer")
-      .on("mousemove",(e,d)=>showTip(e,`<b>${esc(d.data.p)}</b><br><span class="num">${d.data.n}</span> hechos · ${d.data.n30} en 30 días`))
-      .on("mouseleave",hideTip).on("click",(e,d)=>detail(`<h3>Conocimiento</h3><p style="font-weight:600;margin:6px 0">${esc(d.data.p)}</p>
-        <dl class="kv"><dt>Hechos</dt><dd class="num">${d.data.n}</dd><dt>Nuevos en 30 días</dt><dd class="num">${d.data.n30}</dd><dt>Último</dt><dd>${fmtAgo(d.data.ultima)}</dd></dl>
-        <p class="sub" style="margin:8px 0 4px">Relaciones más frecuentes</p>${Object.entries(d.data.rel).map(([k,v])=>`<div class="bar"><span class="lbl">${esc(k)}</span><span></span><span class="num">${v}</span></div>`).join("")}
-        <p class="sub" style="margin:10px 0 4px">Ejemplos</p>${d.data.ej.map(x=>`<p style="margin:0 0 4px;font-family:var(--mono);font-size:11.5px">${esc(x)}</p>`).join("")}`));
-    leaf.append("circle").attr("r",d=>d.r).attr("fill",d=>css(HEATVAR[d.data.h])).attr("fill-opacity",.85)
-      .attr("opacity",d=>!state.heat||state.heat===d.data.h?1:.15);
-    leaf.filter(d=>d.r>18).append("text").attr("text-anchor","middle").attr("dy","0.35em")
-      .style("font-size",d=>Math.min(13,d.r/3.2)+"px").style("fill","#fff").style("font-weight",600).text(d=>d.data.p);
-  } else svgC.append("text").attr("x",WC/2).attr("y",HC/2).attr("text-anchor","middle").style("fill","var(--faint)").text("Sin hechos registrados");
-
-  // Herramientas y trabajo
-  const bars = (el, rows, label, val, color, extra) => { const m=d3.max(rows,val)||1;
-    $(el).innerHTML = rows.length ? rows.map(r=>`<div class="bar"><span class="lbl" title="${esc(label(r))}">${esc(label(r))}${extra?extra(r):""}</span>
-      <span class="trk"><i style="width:${100*val(r)/m}%;background:${color(r)}"></i></span><span class="num">${val(r)}</span></div>`).join("")
-      : '<p class="sub">Sin registros.</p>'; };
-  bars("#rH", B.acciones.slice(0,10), r=>r.t.replace("gate:","barrera · ").replace("ingest:","lectura · "), r=>r.n, r=>css(HEATVAR[r.h]),
-       r=>r.alto?` <span style="color:var(--bad)">· ${r.alto} alto riesgo</span>`:"");
-  const ac = B.acciones.filter(r=>r.n30===0).length;
-  if(B.acciones.length && ac===B.acciones.length) $("#rH").insertAdjacentHTML("beforeend",`<p class="note">Ninguna acción vigilada en 30 días: el registro de barreras dejó de escribir el ${fmtDate(d3.max(B.acciones,r=>r.ultima))}.</p>`);
-  const T = Object.entries(B.trabajo).slice(0,10).map(([k,v])=>({k,v}));
-  bars("#rT", T, r=>r.k, r=>r.v, r=>/fail|FAIL|failed/.test(r.k)?css("--bad"):/PASS|deployed|DEPLOYED|aprobada/.test(r.k)?css("--ok"):col(a));
+function visible(n){
+  if(n.t==="aprendizaje"){if(!layers.aprendizajes)return false;if(n.h==="retirado"&&!layers.retirados)return false;if(heatOff.has(n.h))return false}
+  if(n.t==="proyecto"&&!layers.proyectos)return false;
+  if(n.t==="historia"&&!layers.historias)return false;
+  return true;
 }
-function detail(html){ $("#det").innerHTML = html; if(innerWidth<860) $("#det").scrollIntoView({behavior:"smooth",block:"start"}); }
+function lit(n){
+  if(q) return (n.name||"").toLowerCase().includes(q)||(n.d&&((n.d.d||"")+(n.d.p||"")).toLowerCase().includes(q));
+  if(!focus) return true;
+  if(n.id===focus) return true;
+  if(focus.startsWith("ag:")) return n.a===focus.slice(3)||(n.t==="proyecto"&&n.agentes[focus.slice(3)])||(n.t==="historia"&&n.d.agentes.includes(focus.slice(3)));
+  return NB[focus]?.has(n.id);
+}
+let NB={};
+function neighbors(){NB={};links.forEach(l=>{(NB[l.source.id]||(NB[l.source.id]=new Set)).add(l.target.id);(NB[l.target.id]||(NB[l.target.id]=new Set)).add(l.source.id)})}
 
-/* ---------------- Nivel 3 ---------------- */
-function viewWork(){
-  const T = D.trabajos; if(!state.issue || !T.find(t=>t.issue===state.issue)) state.issue = T[0]?.issue;
-  const t = T.find(x=>x.issue===state.issue);
-  $("#view").innerHTML = `
-  <h2>${esc(t.issue)} <span class="pill">${esc(t.proyecto||"")}</span></h2>
-  <p class="lead">La historia completa entre agentes: cada carril es un agente, cada punto un evento y cada línea un mensaje de uno a otro. Tocá un punto para leerlo.</p>
-  <div class="grid g-main">
-    <div class="grid" style="align-content:start">
-      <div class="card"><h3>Línea de tiempo</h3><p class="sub">${fmtDate(t.inicio)} → ${fmtDate(t.fin)} · ${t.eventos.length} eventos</p>
-        <div class="tl-wrap"><svg id="tl" style="display:block;min-width:620px;width:100%"></svg></div>
-        <div class="legend" id="kl"></div></div>
-      <div class="card"><h3>Eventos</h3><div id="evl"></div></div>
-    </div>
-    <div class="card" style="align-self:start"><h3>Otros trabajos</h3><p class="sub">Los 60 con más agentes involucrados en 30 días</p>
-      <input type="search" id="q" placeholder="IMPRLT-19" aria-label="Buscar historia">
-      <div class="list" id="ilist"></div></div>
-  </div>`;
-  const drawList = f => $("#ilist").innerHTML = T.filter(x=>!f||x.issue.toLowerCase().includes(f)||(x.proyecto||"").toLowerCase().includes(f))
-    .map(x=>`<button class="li" data-i="${x.issue}" aria-current="${x.issue===t.issue}"><span><b>${x.issue}</b><small>${x.eventos.length} eventos · ${fmtAgo(x.fin)}</small></span>
-    <span class="mini-dots">${x.agentes.map(a=>`<i style="background:${col(a)}"></i>`).join("")}</span></button>`).join("");
-  drawList(""); $("#q").oninput = e => { drawList(e.target.value.toLowerCase()); bindList(); };
-  const bindList = () => document.querySelectorAll("#ilist [data-i]").forEach(b=>b.onclick=()=>go("trabajo",b.dataset.i));
-  bindList();
-
-  const ev = t.eventos.map((e,i)=>({...e, i, d:new Date(e.ts), t:tidy(e.t)}));
-  const lanes = ORDER.filter(a=>ev.some(e=>e.ag===a||e.a===a));
-  const W=760, lh=54, top=24, H=top+lanes.length*lh+30, left=104, right=20;
-  const x = d3.scaleTime().domain(d3.extent(ev,e=>e.d)).nice().range([left,W-right]);
-  const y = a => top + lanes.indexOf(a)*lh + lh/2;
-  const svg = d3.select("#tl").attr("viewBox",`0 0 ${W} ${H}`);
-  svg.append("g").attr("transform",`translate(0,${H-24})`).call(d3.axisBottom(x).ticks(6).tickFormat(d3.timeFormat("%d %b %H:%M")))
-    .call(g=>g.selectAll("text").style("fill","var(--faint)").style("font-size","10.5px")).call(g=>g.selectAll("line,path").attr("stroke","var(--line)"));
-  lanes.forEach(a=>{ svg.append("line").attr("x1",left).attr("x2",W-right).attr("y1",y(a)).attr("y2",y(a)).attr("stroke",col(a)).attr("stroke-opacity",.25).attr("stroke-width",8).attr("stroke-linecap","round");
-    svg.append("text").attr("x",left-12).attr("y",y(a)).attr("dy","0.35em").attr("text-anchor","end").style("font-weight",600).style("font-size","12.5px").text(AG[a].n); });
-  const shape = e => e.k==="veredicto" ? d3.symbolDiamond : e.k==="ejecución" ? d3.symbolSquare : e.k==="estado" ? d3.symbolTriangle : d3.symbolCircle;
-  const ecol = e => e.k==="veredicto"||e.k==="estado" ? (/FAIL|fail/.test(e.t)?css("--bad"):/PASS|deployed|DEPLOYED/.test(e.t)?css("--ok"):col(e.ag)) : col(e.ag);
-  svg.append("g").selectAll("path").data(ev.filter(e=>e.a&&lanes.includes(e.a)&&e.a!==e.ag)).join("path")
-    .attr("d",e=>{ const x0=x(e.d); return `M${x0},${y(e.ag)} C${x0+18},${(y(e.ag)+y(e.a))/2} ${x0+18},${(y(e.ag)+y(e.a))/2} ${x0+4},${y(e.a)}`; })
-    .attr("fill","none").attr("stroke",e=>col(e.ag)).attr("stroke-opacity",.45).attr("stroke-width",1.2);
-  svg.append("g").selectAll("path").data(ev).join("path").attr("transform",e=>`translate(${x(e.d)},${y(e.ag)})`)
-    .attr("d",e=>d3.symbol(shape(e), e.k==="veredicto"?110:70)()).attr("fill",ecol).attr("stroke",css("--panel")).attr("stroke-width",1.5)
-    .style("cursor","pointer").on("mousemove",(e,d)=>showTip(e,`<b>${AG[d.ag]?.n||d.ag}${d.a?" → "+(AG[d.a]?.n||d.a):""}</b> · ${KIND[d.k]||d.k}<br>${fmtDate(d.ts)}<br>${esc(d.t.slice(0,200))}`))
-    .on("mouseleave",hideTip).on("click",(e,d)=>{ const el=document.getElementById("ev"+d.i); document.querySelectorAll(".ev.sel").forEach(x=>x.classList.remove("sel")); el.classList.add("sel"); el.scrollIntoView({behavior:"smooth",block:"center"}); });
-  $("#kl").innerHTML = `<span><i style="background:var(--muted)"></i>mensaje o pase</span><span>▲ estado</span><span>◆ veredicto</span><span>■ ejecución</span>
-    <span><i style="background:var(--ok)"></i>PASS / desplegado</span><span><i style="background:var(--bad)"></i>FAIL / falló</span>`;
-  $("#evl").innerHTML = [...ev].reverse().map(e=>`<div class="ev" id="ev${e.i}"><time>${fmtDate(e.ts)}</time><i class="dot" style="background:${ecol(e)};margin-top:4px"></i>
-    <div><div class="who">${AG[e.ag]?.n||esc(e.ag)}${e.a?" → "+(AG[e.a]?.n||esc(e.a)):""} · ${KIND[e.k]||esc(e.k)}</div>${esc(e.t)}
-    ${e.m?`<div class="note">Salud de la ejecución: ${Object.entries(e.m).filter(([k,v])=>v).map(([k,v])=>`${k.replace(/_/g," ")} ${v}`).join(" · ")||"sin señales de traba"}</div>`:""}</div></div>`).join("");
+function layout(){
+  const pos={};ORDER.forEach((a,i)=>{const t=-Math.PI/2+i*2*Math.PI/ORDER.length;pos[a]=[Math.cos(t)*330,Math.sin(t)*330]});
+  nodes.forEach(n=>{const a=n.a||Object.keys(n.agentes||{})[0]||(n.d?.agentes||[])[0];const p=pos[a]||[0,0];n.x=p[0]+(Math.random()-.5)*120;n.y=p[1]+(Math.random()-.5)*120;
+    if(n.t==="agente"){n.fx=null;n.x=p[0];n.y=p[1]}});
+  sim=d3.forceSimulation(nodes)
+    .force("link",d3.forceLink(links.filter(l=>!l.ghost||true)).distance(l=>l.k==="pase"?300:l.k==="conoce"?120:l.k==="trabajo"?150:l.k==="aprendio-debil"?160:l.k==="de-proyecto"?60:26)
+      .strength(l=>l.k==="pase"?0.02:l.k==="aprendio-debil"?0.015:l.k==="conoce"?0.05:l.k==="trabajo"?0.03:0.5))
+    .force("charge",d3.forceManyBody().strength(n=>n.t==="agente"?-900:n.t==="proyecto"?-120:-9).distanceMax(500))
+    .force("collide",d3.forceCollide(n=>n.r+1.2).iterations(2))
+    .force("x",d3.forceX(n=>n.t==="agente"?pos[n.a][0]:0).strength(n=>n.t==="agente"?0.25:0.012))
+    .force("y",d3.forceY(n=>n.t==="agente"?pos[n.a][1]:0).strength(n=>n.t==="agente"?0.25:0.012))
+    .stop();
+  for(let i=0;i<260;i++)sim.tick();
+  sim.alpha(0.05).alphaDecay(0.03).on("tick",draw).restart();
+  fit();
+}
+function fit(){
+  const xs=d3.extent(nodes,n=>n.x),ys=d3.extent(nodes,n=>n.y);
+  const k=Math.min(W/(xs[1]-xs[0]+120),H/(ys[1]-ys[0]+160));
+  tr=d3.zoomIdentity.translate(W/2-k*(xs[0]+xs[1])/2,H/2-k*(ys[0]+ys[1])/2+10).scale(k);
+  d3.select(cv).call(zoom.transform,tr);
 }
 
-let routed = false;
-function load(){
-  return fetch("/api/cortex3").then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(d=>{
-    D = d; D.now = new Date(d.generado);
-    $("#snap").textContent = "En vivo · actualizado " + fmtDate(d.generado);
-    if(!routed){ routed = true; addEventListener("hashchange", route); route(); }
-    else if(state.view==="constelacion") render();
-  });
+function glow(x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c+Math.round(a*255).toString(16).padStart(2,"0"));g.addColorStop(1,c+"00");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=cssv("--bg");ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(tr.x,tr.y);ctx.scale(tr.k,tr.k);
+  const fade=n=>visible(n)?(lit(n)?1:0.08):0;
+  // conexiones
+  links.forEach(l=>{if(l.ghost)return;const a=fade(l.source),b=fade(l.target);if(!a||!b)return;
+    const al=Math.min(a,b);
+    if(l.k==="pase"){const w=1+Math.sqrt(l.w)/2.2;ctx.strokeStyle=COL[l.a];ctx.globalAlpha=.28*al;ctx.lineWidth=w/tr.k*Math.min(1.5,tr.k);
+      const mx=(l.source.x+l.target.x)/2-(l.target.y-l.source.y)*.15,my=(l.source.y+l.target.y)/2+(l.target.x-l.source.x)*.15;
+      ctx.beginPath();ctx.moveTo(l.source.x,l.source.y);ctx.quadraticCurveTo(mx,my,l.target.x,l.target.y);ctx.stroke();return}
+    ctx.strokeStyle=l.a?COL[l.a]:cssv("--proj");ctx.globalAlpha=(l.k==="aprendio"?.13:.1)*al;ctx.lineWidth=.6/tr.k;
+    ctx.beginPath();ctx.moveTo(l.source.x,l.source.y);ctx.lineTo(l.target.x,l.target.y);ctx.stroke()});
+  ctx.globalAlpha=1;
+  // brillo de lo caliente y de los agentes
+  ctx.globalCompositeOperation="lighter";
+  nodes.forEach(n=>{const a=fade(n);if(a<1)return;
+    if(n.t==="agente")glow(n.x,n.y,n.r*3.2,COL[n.a],.35);
+    else if(n.t==="aprendizaje"&&n.h==="caliente")glow(n.x,n.y,n.r*4,HC.caliente,.28)});
+  ctx.globalCompositeOperation="source-over";
+  // nodos
+  nodes.forEach(n=>{const a=fade(n);if(!a)return;ctx.globalAlpha=a;
+    if(n.t==="agente"){ctx.fillStyle=COL[n.a];ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
+      ctx.lineWidth=3/tr.k;ctx.strokeStyle=cssv("--bg");ctx.stroke();return}
+    if(n.t==="proyecto"){ctx.fillStyle=cssv("--proj");ctx.globalAlpha=a*.85;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();return}
+    if(n.t==="historia"){ctx.fillStyle=cssv("--story");ctx.beginPath();ctx.moveTo(n.x,n.y-n.r);ctx.lineTo(n.x+n.r,n.y);ctx.lineTo(n.x,n.y+n.r);ctx.lineTo(n.x-n.r,n.y);ctx.closePath();ctx.fill();return}
+    ctx.fillStyle=HC[n.h]||HC.nunca;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill()});
+  // selección
+  [sel,hover].forEach(n=>{if(!n)return;ctx.globalAlpha=1;ctx.strokeStyle="#fff";ctx.lineWidth=1.5/tr.k;ctx.beginPath();ctx.arc(n.x,n.y,n.r+3/tr.k,0,7);ctx.stroke()});
+  // etiquetas
+  ctx.globalAlpha=1;ctx.textAlign="center";ctx.textBaseline="middle";
+  nodes.forEach(n=>{const a=fade(n);if(a<1)return;
+    if(n.t==="agente"){ctx.font=`600 ${14/tr.k*Math.min(1.4,Math.max(.8,tr.k))}px Inter`;ctx.fillStyle="#fff";ctx.fillText(n.name,n.x,n.y+n.r+14/tr.k)}
+    else if(n.t==="proyecto"&&(tr.k>.55||n.r>9)){ctx.font=`500 ${10.5/tr.k}px Inter`;ctx.fillStyle=cssv("--muted");ctx.fillText(n.name,n.x,n.y+n.r+8/tr.k)}
+    else if(n.t==="historia"&&tr.k>1.3){ctx.font=`${9.5/tr.k}px Inter`;ctx.fillStyle=cssv("--faint");ctx.fillText(n.name,n.x,n.y+n.r+7/tr.k)}});
+  ctx.restore();
 }
-load().catch(()=>{ $("#view").innerHTML = '<div class="empty" style="margin-top:24px">No se pudieron leer los datos de BigQuery. Recargá la página en un minuto.</div>'; });
-setInterval(()=>{ if(!document.hidden) load().catch(()=>{}); }, 5*60*1000);
+
+const zoom=d3.zoom().scaleExtent([.15,8]).on("zoom",e=>{tr=e.transform;draw()});
+let qt;
+function pick(mx,my){const [x,y]=tr.invert([mx,my]);let best=null,bd=Infinity;
+  nodes.forEach(n=>{if(!visible(n))return;const d=Math.hypot(n.x-x,n.y-y);if(d<n.r+6/tr.k&&d<bd){bd=d;best=n}});return best}
+function bindPointer(){
+  const s=d3.select(cv).call(zoom).on("dblclick.zoom",null);
+  let drag=null;
+  cv.addEventListener("pointermove",e=>{if(drag)return;const n=pick(e.clientX,e.clientY);if(n!==hover){hover=n;draw()}
+    const t=$("#tip");if(!n){t.hidden=true;return}
+    t.innerHTML=tipHtml(n);t.hidden=false;const r=t.getBoundingClientRect();
+    t.style.left=Math.min(e.clientX+14,W-r.width-8)+"px";t.style.top=Math.min(e.clientY+14,H-r.height-8)+"px"});
+  cv.addEventListener("pointerleave",()=>{hover=null;$("#tip").hidden=true;draw()});
+  cv.addEventListener("click",e=>{const n=pick(e.clientX,e.clientY);if(!n){sel=null;focus=null;closePanel();syncChips();draw();return}open(n)});
+}
+function tipHtml(n){
+  if(n.t==="agente")return`<b>${n.name}</b><span>${D.agentes[n.a].eventos7} eventos en 7 días · ${ago(D.agentes[n.a].ultimo)}</span>`;
+  if(n.t==="proyecto")return`<b>${esc(n.name)}</b><span>${n.n} hechos · lo conocen ${Object.keys(n.agentes).map(a=>AG[a]).join(", ")}</span>`;
+  if(n.t==="historia")return`<b>${esc(n.name)}</b><span>${n.d.eventos.length} eventos · ${n.d.agentes.map(a=>AG[a]).join(", ")}</span>`;
+  return`<b>${esc(n.name)}</b><span>${AG[n.a]} · ${HEAT[n.h]} · ${n.d.usos} usos</span>`;
+}
+
+/* panel */
+function closePanel(){$("#panel").hidden=true}
+function panel(html){const p=$("#panel");p.innerHTML='<button class="x" aria-label="Cerrar" onclick="closePanel()">×</button>'+html;p.hidden=false;p.scrollTop=0}
+const hbars=(rows,max,col)=>rows.map(r=>`<div class="hb"><span class="l" title="${esc(r[0])}">${esc(r[0])}</span><span class="k"><i style="width:${100*r[1]/(max||1)}%;background:${col(r)}"></i></span><span class="n">${r[1]}</span></div>`).join("");
+function open(n){
+  sel=n;
+  if(n.t==="agente"){focus=n.id;syncChips();
+    const B=D.cerebro[n.a],ap=B.aprendizajes,c=k=>ap.filter(x=>x.h===k).length,A=D.agentes[n.a];
+    const pases=D.enlaces.filter(e=>e.de===n.a||e.a===n.a).sort((x,y)=>y.n7-x.n7).slice(0,5);
+    panel(`<h2><i style="width:10px;height:10px;border-radius:50%;background:${COL[n.a]}"></i>${n.name}</h2>
+      <p>${A.eventos7} eventos en 7 días · último ${ago(A.ultimo)}</p>
+      ${ap.length?`<div class="kpis"><div><b>${ap.length}</b><span>aprendizajes</span></div><div><b style="color:var(--hot)">${c("caliente")+c("tibio")}</b><span>usados en 30 días</span></div><div><b style="color:var(--faint)">${c("nunca")}</b><span>nunca usados</span></div></div>
+      <h3>Aprendizajes por uso</h3>${hbars(Object.keys(HEAT).map(k=>[HEAT[k],c(k),k]),ap.length,r=>HC[r[2]])}`
+      :`<p style="margin-top:10px">No guarda aprendizajes en BigQuery: su cerebro no se puede dibujar todavía.</p>`}
+      ${B.conocimiento.length?`<h3>Lo que sabe por proyecto</h3>${hbars(B.conocimiento.slice(0,8).map(x=>[x.p,x.n]),B.conocimiento[0].n,()=>COL[n.a])}`:""}
+      ${B.acciones.length?`<h3>Herramientas</h3>${hbars(B.acciones.slice(0,6).map(x=>[x.t.replace("gate:","barrera · ").replace("ingest:","lectura · "),x.n]),B.acciones[0].n,()=>cssv("--cold"))}`:""}
+      ${pases.length?`<h3>Con quién trabaja (7 días)</h3>${hbars(pases.map(e=>[(e.de===n.a?"→ "+AG[e.a]:"← "+AG[e.de]),e.n7]),pases[0].n7,()=>COL[n.a])}`:""}`);
+  } else if(n.t==="aprendizaje"){focus=n.id;const l=n.d;
+    panel(`<h2>Aprendizaje</h2><p style="color:var(--fg);font-weight:500">${esc(l.t)}</p><p>${esc(l.d)}</p>
+      <dl class="kv"><dt>Agente</dt><dd>${AG[n.a]}</dd><dt>Tipo</dt><dd>${esc(l.tipo)}</dd><dt>Estado</dt><dd>${esc(l.estado)}</dd>
+      <dt>Usos</dt><dd>${l.usos}${l.iny?` · ${l.iny} al arrancar`:""}${l.conf?` · ${l.conf} confirmado útil`:""}</dd>
+      <dt>Útil / dañina</dt><dd>${l.utiles} / ${l.danina}</dd><dt>Último uso</dt><dd>${l.ultima?fdate(l.ultima)+" · "+ago(l.ultima):"nunca"}</dd>
+      <dt>Proyecto</dt><dd>${esc(l.p||"todos")}</dd></dl><p style="color:${HC[n.h]}">● ${HEAT[n.h]}</p>`);
+  } else if(n.t==="proyecto"){focus=n.id;
+    panel(`<h2>${esc(n.name)}</h2><p>${n.n} hechos registrados</p>${Object.entries(n.agentes).map(([a,c])=>`<h3>${AG[a]} · ${c.n} hechos</h3>
+      ${Object.entries(c.rel).slice(0,4).map(([k,v])=>`<div class="hb"><span class="l">${esc(k)}</span><span></span><span class="n">${v}</span></div>`).join("")}
+      ${c.ej.slice(0,3).map(x=>`<p style="font-family:var(--mono);font-size:10.5px">${esc(x)}</p>`).join("")}`).join("")}`);
+  } else {focus=n.id;const w=n.d,ev=[...w.eventos].reverse();
+    panel(`<h2>${esc(w.issue)}</h2><p>${esc(w.proyecto||"")} · ${fdate(w.inicio)} → ${fdate(w.fin)}</p>
+      <svg id="lanes" width="100%" height="${18+w.agentes.length*22}"></svg>
+      <h3>Qué pasó (${ev.length} eventos)</h3>${ev.map(e=>`<div class="ev"><i style="background:${/FAIL|fail/.test(e.t)?cssv("--bad"):/PASS|deployed|DEPLOYED/.test(e.t)?cssv("--ok"):COL[e.ag]||"#888"}"></i>
+      <div><div class="w">${fdate(e.ts)} · ${AG[e.ag]||esc(e.ag)}${e.a?" → "+(AG[e.a]||esc(e.a)):""} · ${KIND[e.k]||esc(e.k)}</div>${esc(tidy(e.t))}</div></div>`).join("")}`);
+    const sv=d3.select("#lanes"),Wl=$("#lanes").clientWidth||300,x=d3.scaleTime().domain(d3.extent(w.eventos,e=>new Date(e.ts))).range([78,Wl-8]);
+    w.agentes.forEach((a,i)=>{const y=10+i*22;sv.append("text").attr("x",0).attr("y",y+4).attr("fill",cssv("--muted")).style("font-size","10.5px").text(AG[a]);
+      sv.append("line").attr("x1",78).attr("x2",Wl-8).attr("y1",y).attr("y2",y).attr("stroke",COL[a]).attr("stroke-opacity",.25).attr("stroke-width",5).attr("stroke-linecap","round");
+      sv.selectAll(null).data(w.eventos.filter(e=>e.ag===a)).join("circle").attr("cx",e=>x(new Date(e.ts))).attr("cy",y).attr("r",3).attr("fill",COL[a])});
+  }
+  draw();
+}
+
+function syncChips(){document.querySelectorAll("#agents .chip").forEach(b=>b.setAttribute("aria-pressed",focus==="ag:"+b.dataset.a))}
+function controls(){
+  $("#agents").innerHTML=ORDER.map(a=>`<button class="chip" data-a="${a}"><i style="background:${COL[a]}"></i>${AG[a]}</button>`).join("");
+  document.querySelectorAll("#agents .chip").forEach(b=>b.onclick=()=>{const n=nodes.find(x=>x.id==="ag:"+b.dataset.a);
+    if(focus===n.id){focus=null;sel=null;closePanel();syncChips();draw()}else open(n)});
+  const L={aprendizajes:"Aprendizajes",proyectos:"Proyectos",historias:"Historias",retirados:"Retirados"};
+  $("#layers").innerHTML=Object.keys(L).map(k=>`<button class="chip" data-l="${k}" aria-pressed="${layers[k]}">${L[k]}</button>`).join("");
+  document.querySelectorAll("#layers .chip").forEach(b=>b.onclick=()=>{layers[b.dataset.l]=!layers[b.dataset.l];b.setAttribute("aria-pressed",layers[b.dataset.l]);draw()});
+  const all=nodes.filter(n=>n.t==="aprendizaje");
+  $("#legend").innerHTML=`<div class="row"><span class="t">Aprendizajes</span>${Object.keys(HEAT).map(k=>`<button class="chip" data-h="${k}" aria-pressed="${!heatOff.has(k)}"><i style="background:${HC[k]}"></i>${HEAT[k]} · ${all.filter(n=>n.h===k).length}</button>`).join("")}</div>
+    <div class="row"><span class="t">Red</span><span class="chip"><i style="background:var(--proj)"></i>proyecto</span><span class="chip"><i style="background:var(--story);border-radius:1px;transform:rotate(45deg)"></i>historia</span><span class="chip">línea gruesa = pases entre agentes (30 días)</span></div>`;
+  document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{const k=b.dataset.h;heatOff.has(k)?heatOff.delete(k):heatOff.add(k);b.setAttribute("aria-pressed",!heatOff.has(k));draw()});
+  $("#q").oninput=e=>{q=e.target.value.trim().toLowerCase();draw()};
+}
+
+function start(d){
+  D=d;NOW=new Date(d.generado);$("#snap").textContent="En vivo · "+fdate(d.generado);
+  size();build();neighbors();controls();layout();bindPointer();draw();$("#loading").remove();
+  window.__listo=true;
+}
+fetch("/api/cortex3").then(r=>{if(!r.ok)throw 0;return r.json()}).then(start)
+  .catch(()=>{$("#loading").textContent="No se pudieron leer los datos de BigQuery. Recargá en un minuto."});
+setInterval(()=>{if(document.hidden||CAPTURA)return;fetch("/api/cortex3").then(r=>r.json()).then(d=>{D=d;NOW=new Date(d.generado);$("#snap").textContent="En vivo · "+fdate(d.generado)}).catch(()=>{})},5*60*1000);
 </script>
