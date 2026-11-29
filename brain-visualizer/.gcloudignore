@@ -8,5 +8,3 @@ sa.json
 .env
 *.BACKUP-funcional.*
 server.py.pre-hub
-cloudbuild-slack.yaml
-Dockerfile.slack
