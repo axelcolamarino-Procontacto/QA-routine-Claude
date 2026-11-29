@@ -35,12 +35,6 @@ if not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
 
 app = FastAPI(title="Cortex")
 
-
-@app.on_event("startup")
-def _calentar_cortex3():
-    import cortex3
-    cortex3.warm()
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -597,13 +591,18 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    """Vista de tres niveles: constelación, cerebro de cada agente y trabajo por historia."""
-    return Path(__file__).parent.joinpath("cortex3.html").read_text(encoding="utf-8")
+    return Path(__file__).parent.joinpath("estilos.html").read_text(encoding="utf-8")
 
 
 @app.get("/grafo", response_class=HTMLResponse)
 def grafo_clasico():
     return Path(__file__).parent.joinpath("estilos.html").read_text(encoding="utf-8")
+
+
+@app.get("/red", response_class=HTMLResponse)
+def red():
+    """Vista experimental (red de agentes con aprendizajes por uso). No es la principal."""
+    return Path(__file__).parent.joinpath("cortex3.html").read_text(encoding="utf-8")
 
 
 @app.get("/api/cortex3")
@@ -647,11 +646,28 @@ def cortex_data_snapshot():
 # en blanco todo ese tiempo. Con TTL de 60 s sigue siendo tiempo real a efectos practicos
 # (el learner escribe cada varios minutos) y las recargas son instantaneas.
 _GRAPH_CACHE = {}
-_GRAPH_TTL_S = 60
+_GRAPH_TTL_S = 300
+_GRAPH_REFRESCANDO = set()
+
+
+def _refrescar_grafo(agent, project):
+    try:
+        get_graph(project=project, agent=agent, _fresco=True)
+    finally:
+        _GRAPH_REFRESCANDO.discard((agent, project))
+
+
+@app.on_event("startup")
+def _calentar_grafos():
+    import threading
+    for a in ("qa", "implementer"):
+        if a in GRAPH_SOURCES:
+            _GRAPH_REFRESCANDO.add((a, "ALL"))
+            threading.Thread(target=_refrescar_grafo, args=(a, "ALL"), daemon=True).start()
 
 
 @app.get("/api/graph")
-def get_graph(project: str = Query("ALL"), agent: str = Query("qa")):
+def get_graph(project: str = Query("ALL"), agent: str = Query("qa"), _fresco: bool = False):
     import time as _time
     agent = agent.strip().lower()
     source = GRAPH_SOURCES.get(agent)
@@ -661,7 +677,12 @@ def get_graph(project: str = Query("ALL"), agent: str = Query("qa")):
         })
     cache_key = (agent, project)
     _hit = _GRAPH_CACHE.get(cache_key)
-    if _hit and (_time.time() - _hit[0]) < _GRAPH_TTL_S:
+    if _hit and not _fresco:
+        # Lo vencido se sirve igual y se renueva en segundo plano: nadie espera a BigQuery.
+        if (_time.time() - _hit[0]) >= _GRAPH_TTL_S and cache_key not in _GRAPH_REFRESCANDO:
+            import threading
+            _GRAPH_REFRESCANDO.add(cache_key)
+            threading.Thread(target=_refrescar_grafo, args=cache_key, daemon=True).start()
         return _hit[1]
     proj_filter = "" if project == "ALL" else "AND project = @project"
 

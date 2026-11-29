@@ -38,7 +38,7 @@ input[type=range]{width:100%;height:14px;margin:0;accent-color:var(--accent)}inp
   <div class="section"><h3>Fuerzas</h3><div class="field"><label>Fuerza centrípeta <output id="centerOut"></output></label><input id="center" type="range" min="0" max="1" step="0.001"></div><div class="field"><label>Fuerza de repelencia <output id="repelOut"></output></label><input id="repel" type="range" min="0" max="20" step="0.001"></div><div class="field"><label>Fuerza de enlace <output id="linkOut"></output></label><input id="link" type="range" min="0" max="1" step="0.001"></div><div class="field"><label>Distancia de enlace <output id="distanceOut"></output></label><input id="distance" type="range" min="30" max="500" step="1"></div><button class="wide" id="fit">Reencuadrar</button></div>
 </aside>
 <div id="tip"></div><div id="loading">Cargando Cortex…</div>
-<script>
+<script>addEventListener('wheel',()=>window.__movido=true,{capture:true,passive:true});addEventListener('pointerdown',e=>{if(e.target.tagName==='CANVAS')window.__movido=true},{capture:true});
 (() => {
 'use strict';
 // Ajustes visuales iniciales de Cortex.
@@ -126,7 +126,7 @@ function seedAndStart(){
   const payload={},outer=Math.sqrt((60*nodes.length*60)/Math.PI);
   for(const n of nodes){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*outer;n.x=Math.cos(a)*r;n.y=Math.sin(a)*r;payload[n.id]=[n.x,n.y]}
   worker=new Worker('/cortex-sim.js',{name:'Cortex Graph Worker'});
-  worker.onmessage=e=>{if(e.data.ignore)return;const ids=e.data.id,p=new Float32Array(e.data.buffer);for(let i=0;i<ids.length;i++){const n=byId.get(ids[i]);if(n){n.x=p[2*i];n.y=p[2*i+1]}}if(firstFrame){firstFrame=false;loading.style.display='none';if(fitOnFirstFrame){fitOnFirstFrame=false;fit()}}};
+  worker.onmessage=e=>{if(e.data.ignore)return;const ids=e.data.id,p=new Float32Array(e.data.buffer);for(let i=0;i<ids.length;i++){const n=byId.get(ids[i]);if(n){n.x=p[2*i];n.y=p[2*i+1]}}if(firstFrame){firstFrame=false;loading.style.display='none';if(fitOnFirstFrame){fitOnFirstFrame=false;fit()}if(!window.__ajuste){window.__ajuste=1;const t0=Date.now(),iv=setInterval(()=>{if(window.__movido||Date.now()-t0>30000){clearInterval(iv);return}fit()},700)}}};
   worker.onerror=()=>{loading.textContent='No se pudo iniciar el motor gráfico de Cortex'};
   worker.postMessage({nodes:payload,links:links.map(e=>[e.source,e.target]),forces:forceValues(),alpha:.3,run:true});
   progressionWorkerNodes=new Set(nodes.map(n=>n.id));progressionWorkerLinks=new Set(links.map(e=>e._index));
@@ -164,7 +164,7 @@ function draw(){
   const textAlpha=clamp(Math.log(scale)/Math.log(2)+1-config.textFadeMultiplier,0,1);if(textAlpha>.002){ctx.font='12px Inter,"Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';for(const n of nodes){if(n._global||!visibleNode(n))continue;ctx.globalAlpha=(n===hover?1:textAlpha)*n._fade;ctx.fillStyle='#dcddde';ctx.fillText((n.name||n.id).slice(0,42),screenX(n),screenY(n)+screenRadius(n)+4)}}ctx.globalAlpha=1;requestAnimationFrame(draw)
 }
 function resize(){const ow=width,oh=height;width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';panX+=(width-ow)/2;panY+=(height-oh)/2}
-function fit(){if(!nodes.length)return;updateRenderPositions();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const n of nodes){if(!visibleNode(n))continue;x0=Math.min(x0,n.rx);y0=Math.min(y0,n.ry);x1=Math.max(x1,n.rx);y1=Math.max(y1,n.ry)}if(!Number.isFinite(x0))return;targetScale=scale=clamp(Math.min((width-90)/Math.max(1,x1-x0),(height-90)/Math.max(1,y1-y0)),1/128,8);panX=width/2-(x0+x1)/2*scale;panY=height/2-(y0+y1)/2*scale}
+function fit(){if(!nodes.length)return;updateRenderPositions();const xs=[],ys=[];for(const n of nodes){if(!visibleNode(n)||!(n.weight>0))continue;xs.push(n.rx);ys.push(n.ry)}if(xs.length<10)for(const n of nodes){if(visibleNode(n)){xs.push(n.rx);ys.push(n.ry)}}if(!xs.length)return;xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.max(0,Math.round(p*(a.length-1))))];let x0=q(xs,.025),x1=q(xs,.975),y0=q(ys,.025),y1=q(ys,.975);const px=(x1-x0)*.12,py=(y1-y0)*.12;x0-=px;x1+=px;y0-=py;y1+=py;targetScale=scale=clamp(Math.min((width-90)/Math.max(1,x1-x0),(height-90)/Math.max(1,y1-y0)),1/128,8);panX=width/2-(x0+x1)/2*scale;panY=height/2-(y0+y1)/2*scale}
 function pick(x,y){let best=null,bd=144;for(const n of nodes){if(!visibleNode(n))continue;const dx=screenX(n)-x,dy=screenY(n)-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=n}}return best}
 canvas.addEventListener('wheel',e=>{e.preventDefault();let delta=e.deltaY;if(e.deltaMode===1)delta*=40;else if(e.deltaMode===2)delta*=800;const old=targetScale;targetScale=clamp(targetScale*Math.pow(1.5,-delta/120),1/128,8);if(targetScale>old){const wx=(e.clientX-panX)/scale,wy=(e.clientY-panY)/scale;panX=e.clientX-wx*targetScale;panY=e.clientY-wy*targetScale}},{passive:false});
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);dragging=pick(e.clientX,e.clientY);lastPointer=[e.clientX,e.clientY];if(dragging)worker?.postMessage({alpha:.3,alphaTarget:.3,run:true,forceNode:{id:dragging.id,x:dragging.x,y:dragging.y}});else{panning=true;canvas.classList.add('dragging')}});
