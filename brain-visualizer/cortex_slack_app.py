@@ -125,10 +125,29 @@ async def eventos(req: Request, bg: BackgroundTasks):
         return {"challenge": d.get("challenge")}
     if not firma_ok(cuerpo, req.headers.get("x-slack-request-timestamp"), req.headers.get("x-slack-signature")):
         return Response(status_code=401)
+    if req.headers.get("x-slack-retry-num"):
+        return Response(status_code=200)
     ev = d.get("event") or {}
     if ev.get("type") == "app_home_opened" and ev.get("tab") == "home":
         bg.add_task(publicar, ev["user"], "qa")
+    if ev.get("type") in ("message", "app_mention") and not ev.get("bot_id") and not ev.get("subtype"):
+        if ev.get("type") == "app_mention" or ev.get("channel_type") == "im":
+            bg.add_task(responder_como_agente, ev)
     return Response(status_code=200)
+
+
+def responder_como_agente(ev: dict) -> None:
+    """Prueba del modo agente: hace lo mismo que los agentes de ProContacto (estado con loading_messages
+    por el método viejo, respuesta en hilo y estado vacío al cerrar) para ver cómo lo pinta Slack."""
+    canal, hilo = ev.get("channel"), ev.get("thread_ts") or ev.get("ts")
+    slack("assistant.threads.setStatus", {"channel_id": canal, "thread_ts": hilo, "status": "pensando",
+                                          "loading_messages": ["leyendo tu pedido…", "buscando en el grafo…"]})
+    time.sleep(4)
+    E = estado().get("agentes") or {}
+    filas = [f"• {NOMBRES.get(a, a)}: {v.get('eventos7', 0)} eventos en 7 días" for a, v in E.items()]
+    slack("chat.postMessage", {"channel": canal, "thread_ts": hilo,
+                               "text": "Recibí: _" + (ev.get("text") or "")[:200] + "_\n\n" + "\n".join(filas)})
+    slack("assistant.threads.setStatus", {"channel_id": canal, "thread_ts": hilo, "status": ""})
 
 
 @app.post("/slack/interactions")
