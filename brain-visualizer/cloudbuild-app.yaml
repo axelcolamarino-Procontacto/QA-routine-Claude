@@ -1,0 +1,4 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.app", "-t", "us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cortex-slack-app:latest", "."]
+images: ["us-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/cortex-slack-app:latest"]

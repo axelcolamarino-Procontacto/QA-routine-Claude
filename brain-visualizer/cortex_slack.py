@@ -34,7 +34,10 @@ def api(metodo, datos=None, form=False):
     return d
 
 
-def capturar(salida: str) -> None:
+GRAFOS = ["qa", "implementer"]
+
+
+def capturar(salidas: dict) -> None:
     url = os.environ.get("CORTEX_URL")
     srv = None
     if not url:
@@ -51,21 +54,25 @@ def capturar(salida: str) -> None:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox"])
-            pg = b.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=2)
-            pg.goto(url + "/", timeout=120_000)
-            pg.wait_for_function("document.getElementById('loading') && getComputedStyle(document.getElementById('loading')).display==='none'",
-                                 timeout=120_000)
-            pg.wait_for_timeout(22_000)
-            pg.screenshot(path=salida)
+            for agente, salida in salidas.items():
+                ctx = b.new_context(viewport={"width": 1600, "height": 1000}, device_scale_factor=2)
+                ctx.add_init_script(f"try{{localStorage.setItem('cortexGraphAgent','{agente}')}}catch(e){{}}")
+                pg = ctx.new_page()
+                pg.goto(url + "/", timeout=120_000)
+                pg.wait_for_function("document.getElementById('loading') && getComputedStyle(document.getElementById('loading')).display==='none'",
+                                     timeout=120_000)
+                pg.wait_for_timeout(22_000)
+                pg.screenshot(path=salida)
+                ctx.close()
             b.close()
     finally:
         if srv:
             srv.terminate()
 
 
-def subir(png: str) -> dict:
+def subir(png: str, nombre: str = "cortex.png") -> dict:
     tam = os.path.getsize(png)
-    up = api("files.getUploadURLExternal", {"filename": "cortex.png", "length": tam}, form=True)
+    up = api("files.getUploadURLExternal", {"filename": nombre, "length": tam}, form=True)
     with open(png, "rb") as f:
         urllib.request.urlopen(urllib.request.Request(up["upload_url"], data=f.read(), method="POST"), timeout=120)
     fin = api("files.completeUploadExternal", {"files": [{"id": up["file_id"], "title": "Cortex"}]})
@@ -93,33 +100,75 @@ def cifras() -> str:
         return "- Cifras no disponibles en esta actualización."
 
 
+def resumen_agentes() -> dict:
+    """Cifras por agente para la pestaña Inicio (las mismas que la vista /red)."""
+    import cortex3
+    d = cortex3.build()
+    out = {}
+    for ag, A in d["agentes"].items():
+        B = d["cerebro"].get(ag, {})
+        ap = B.get("aprendizajes", [])
+        cuenta = {}
+        for x in ap:
+            cuenta[x["h"]] = cuenta.get(x["h"], 0) + 1
+        pases = sorted([e for e in d["enlaces"] if e["de"] == ag or e["a"] == ag], key=lambda e: -e["n7"])[:4]
+        out[ag] = {
+            "eventos7": A["eventos7"], "ultimo": A["ultimo"],
+            "aprendizajes": {"total": len(ap), "usados30": cuenta.get("caliente", 0) + cuenta.get("tibio", 0),
+                             "usados7": cuenta.get("caliente", 0), "nunca": cuenta.get("nunca", 0)},
+            "proyectos": [[c["p"], c["n"]] for c in B.get("conocimiento", [])[:5]],
+            "pases": [[("→ " + e["a"]) if e["de"] == ag else ("← " + e["de"]), e["n7"]] for e in pases],
+            "trabajo": list(B.get("trabajo", {}).items())[:4],
+        }
+    return out
+
+
+def guardar_estado(estado: dict) -> None:
+    bucket = os.environ.get("CORTEX_BUCKET")
+    if not bucket:
+        return
+    from google.cloud import storage
+    storage.Client(project=PROYECTO).bucket(bucket).blob("slack/estado.json").upload_from_string(
+        json.dumps(estado, ensure_ascii=False), content_type="application/json")
+
+
 def main():
     global TOK
     TOK = token()
     email = os.environ.get("CORTEX_SLACK_EMAIL", "axel.colamarino@procontacto.com.mx")
     uid = api("users.lookupByEmail", {"email": email}, form=True)["user"]["id"]
     canal = api("conversations.open", {"users": uid})["channel"]["id"]
-    png = os.path.join(os.environ.get("TMPDIR", "/tmp"), "cortex.png")
-    capturar(png)
+    tmp = os.environ.get("TMPDIR", "/tmp")
+    pngs = {a: os.path.join(tmp, f"cortex-{a}.png") for a in GRAFOS}
+    capturar(pngs)
     resumen = cifras()
-    f = subir(png)
+    subidos = {a: subir(p, f"cortex-{a}.png") for a, p in pngs.items()}
     canvas = os.environ.get("CORTEX_CANVAS_ID", "").strip()
-    md = contenido(f["permalink"], resumen)
+    md = contenido(subidos["qa"]["permalink"], resumen)
     if canvas:
         api("canvases.edit", {"canvas_id": canvas, "changes": [{"operation": "replace",
                                                                 "document_content": {"type": "markdown", "markdown": md}}]})
     else:
         canvas = api("conversations.canvases.create", {"channel_id": canal,
                                                         "document_content": {"type": "markdown", "markdown": md}})["canvas_id"]
+    try:
+        agentes = resumen_agentes()
+    except Exception as e:
+        print(json.dumps({"aviso": "sin cifras por agente", "error": str(e)[:200]}))
+        agentes = {}
+    for a, f in subidos.items():
+        agentes.setdefault(a, {})["imagen"] = f["id"]
+    guardar_estado({"generado": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "agentes": agentes})
+    nuevos = {f["id"] for f in subidos.values()}
     yo = api("auth.test")["user_id"]
-    viejos = api("files.list", {"user": yo, "types": "images", "count": 50}, form=True).get("files", [])
+    viejos = api("files.list", {"user": yo, "types": "images", "count": 100}, form=True).get("files", [])
     for v in viejos:
-        if v["id"] != f["id"] and v.get("name") == "cortex.png":
+        if v["id"] not in nuevos and str(v.get("name", "")).startswith("cortex"):
             try:
                 api("files.delete", {"file": v["id"]}, form=True)
             except Exception:
                 pass
-    print(json.dumps({"ok": True, "canal": canal, "canvas": canvas, "archivo": f["id"]}))
+    print(json.dumps({"ok": True, "canal": canal, "canvas": canvas, "imagenes": sorted(nuevos)}))
 
 
 if __name__ == "__main__":
