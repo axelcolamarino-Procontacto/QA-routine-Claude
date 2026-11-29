@@ -141,6 +141,11 @@ def main():
     tmp = os.environ.get("TMPDIR", "/tmp")
     pngs = {a: os.path.join(tmp, f"cortex-{a}.png") for a in GRAFOS}
     capturar(pngs)
+    if os.environ.get("CORTEX_BUCKET"):
+        from google.cloud import storage
+        bk = storage.Client(project=PROYECTO).bucket(os.environ["CORTEX_BUCKET"])
+        for a, p in pngs.items():
+            bk.blob(f"slack/cortex-{a}.png").upload_from_filename(p, content_type="image/png")
     resumen = cifras()
     subidos = {a: subir(p, f"cortex-{a}.png") for a, p in pngs.items()}
     canvas = os.environ.get("CORTEX_CANVAS_ID", "").strip()

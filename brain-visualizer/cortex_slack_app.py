@@ -6,11 +6,17 @@ imágenes que deja el job cortex-slack en GCS (slack/estado.json).
 import hashlib, hmac, json, os, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
+from pathlib import Path
+
 from fastapi import BackgroundTasks, FastAPI, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 PROYECTO = os.environ.get("KNOWLEDGE_PROJECT", "procontacto-agents-knowledge")
 BUCKET = os.environ.get("CORTEX_BUCKET", "")
 URL_CORTEX = "https://cortex-119775173410.us-central1.run.app/"
+URL_PROPIA = os.environ.get("CORTEX_APP_URL", "https://cortex-slack-app-zcisxfa3qq-uc.a.run.app").rstrip("/")
+DIAS_LINK = 7
+AQUI = Path(__file__).parent
 NOMBRES = {"qa": "QA", "implementer": "Implementer", "devops": "DevOps", "analyst": "Analyst",
            "auditor": "Auditor", "improver": "Improver"}
 app = FastAPI(title="Cortex Slack")
@@ -36,6 +42,29 @@ def firma_ok(req_body: bytes, ts: str, firma: str) -> bool:
     base = b"v0:" + ts.encode() + b":" + req_body
     esperado = "v0=" + hmac.new(clave.encode(), base, hashlib.sha256).hexdigest()
     return hmac.compare_digest(esperado, firma or "")
+
+
+def firmar(agente: str, vence: int) -> str:
+    clave = secreto(os.environ.get("CORTEX_SLACK_SIGNING_SECRET", "CORTEX_SLACK_SIGNING_SECRET_QA"))
+    return hmac.new(clave.encode(), f"embed:{agente}:{vence}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def pase(agente: str) -> str:
+    vence = int(time.time()) + DIAS_LINK * 86400
+    return f"{vence}.{firmar(agente, vence)}"
+
+
+def pase_ok(agente: str, t: str) -> bool:
+    try:
+        vence, firma = t.split(".", 1)
+        return int(vence) > time.time() and hmac.compare_digest(firma, firmar(agente, int(vence)))
+    except Exception:
+        return False
+
+
+def gcs_bytes(ruta: str) -> bytes:
+    from google.cloud import storage
+    return storage.Client(project=PROYECTO).bucket(BUCKET).blob(ruta).download_as_bytes()
 
 
 def estado() -> dict:
@@ -128,6 +157,8 @@ async def eventos(req: Request, bg: BackgroundTasks):
     if req.headers.get("x-slack-retry-num"):
         return Response(status_code=200)
     ev = d.get("event") or {}
+    if ev.get("type") == "link_shared":
+        bg.add_task(desplegar, ev)
     if ev.get("type") == "app_home_opened" and ev.get("tab") == "home":
         bg.add_task(publicar, ev["user"], "qa")
     if ev.get("type") in ("message", "app_mention") and not ev.get("bot_id") and not ev.get("subtype"):
@@ -148,6 +179,69 @@ def responder_como_agente(ev: dict) -> None:
     slack("chat.postMessage", {"channel": canal, "thread_ts": hilo,
                                "text": "Recibí: _" + (ev.get("text") or "")[:200] + "_\n\n" + "\n".join(filas)})
     slack("assistant.threads.setStatus", {"channel_id": canal, "thread_ts": hilo, "status": ""})
+
+
+def agente_del_link(url: str) -> str:
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    a = (q.get("agent") or q.get("agente") or ["qa"])[0].lower()
+    return a if a in ("qa", "implementer") else "qa"
+
+
+def tarjeta(url: str) -> dict:
+    agente = agente_del_link(url)
+    A = (estado().get("agentes") or {}).get(agente, {})
+    nombre = NOMBRES.get(agente, agente)
+    ap = A.get("aprendizajes") or {}
+    linea = f"*Cortex · {nombre}*  ·  {A.get('eventos7', 0)} eventos en 7 días · último {hace(A.get('ultimo'))}"
+    if ap.get("total"):
+        linea += "\n" + f"{ap['total']} aprendizajes · {ap.get('usados7', 0)} usados esta semana"
+    b = [{"type": "section", "text": {"type": "mrkdwn", "text": linea}}]
+    if A.get("imagen"):
+        b.append({"type": "image", "slack_file": {"id": A["imagen"]}, "alt_text": f"Grafo de {nombre}"})
+    b.append({"type": "video", "title": {"type": "plain_text", "text": f"Explorar el grafo de {nombre}"},
+              "title_url": url, "provider_name": "Cortex", "alt_text": f"Grafo interactivo de {nombre}",
+              "video_url": f"{URL_PROPIA}/embed?agent={agente}&t={pase(agente)}",
+              "thumbnail_url": f"{URL_PROPIA}/miniatura/{agente}.png"})
+    return {"blocks": b}
+
+
+def desplegar(ev: dict) -> None:
+    unf = {l["url"]: tarjeta(l["url"]) for l in ev.get("links") or [] if "cortex" in l.get("domain", "")}
+    if unf:
+        slack("chat.unfurl", {"channel": ev["channel"], "ts": ev["message_ts"], "unfurls": unf})
+
+
+@app.get("/embed", response_class=HTMLResponse)
+def embed(agent: str = "qa", t: str = ""):
+    if not pase_ok(agent, t):
+        return HTMLResponse("<p style='font-family:sans-serif'>El link venció. Volvé a pegar el link de Cortex en Slack.</p>",
+                            status_code=403)
+    html = (AQUI / "estilos.html").read_text(encoding="utf-8")
+    parche = ("<script>(function(){var T=%s,A=%s,f=window.fetch;window.fetch=function(u,o){"
+              "if(typeof u==='string'&&u.indexOf('/api/graph')===0)u='/embed/graph?agent='+A+'&t='+encodeURIComponent(T);"
+              "return f.call(this,u,o)}})()</script>") % (json.dumps(t), json.dumps(agent))
+    return HTMLResponse(html.replace("<head>", "<head>" + parche, 1))
+
+
+@app.get("/embed/graph")
+def embed_grafo(agent: str = "qa", t: str = ""):
+    if not pase_ok(agent, t):
+        return JSONResponse({"error": "link vencido"}, status_code=403)
+    return Response(gcs_bytes(f"cache/graph-{agent}-ALL.json"), media_type="application/json",
+                    headers={"Cache-Control": "private, max-age=300"})
+
+
+@app.get("/cortex-sim.js")
+def sim():
+    return FileResponse(AQUI / "cortex-sim.js", media_type="application/javascript")
+
+
+@app.get("/miniatura/{agente}.png")
+def miniatura(agente: str):
+    if agente not in ("qa", "implementer"):
+        return Response(status_code=404)
+    return Response(gcs_bytes(f"slack/cortex-{agente}.png"), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.post("/slack/interactions")
