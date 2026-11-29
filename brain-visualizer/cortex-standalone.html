@@ -133,6 +133,14 @@
   .vt.REVIEW { background:rgba(255,179,0,0.15); color:#ffd166; }
   .usd { color:#b8e0c8; } .usd.total { color:#66ffa6; font-weight:700; }
   .cost-empty { color:#5a7a98; font-size:13px; padding:44px; text-align:center; line-height:1.8; }
+  .agent-picker { display:flex; flex-direction:column; gap:4px; justify-content:center; }
+  .agent-picker span { font-size:10px; letter-spacing:.5px; color:#4a6a90; text-transform:uppercase; }
+  #agent-select { background:#141b29; color:#cfe2ff; border:1px solid #3a7bd5; border-radius:9px; padding:8px 11px; font-size:13px; cursor:pointer; font-weight:600; }
+  #agents-box { margin:16px 0; border:1px solid #223350; border-radius:12px; padding:12px 14px; background:rgba(20,27,41,0.5); }
+  .agents-head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .agents-head strong { color:#cfe2ff; font-size:14px; }
+  .agent-balance { margin-left:auto; font-size:13px; color:#9fb4d0; }
+  .agents-sum { color:#8891a8; font-size:12px; margin-bottom:8px; }
   .cost-empty code { color:#7aaac8; background:rgba(255,255,255,0.05); padding:1px 6px; border-radius:4px; }
   .cost-spinner { width:34px; height:34px; margin:0 auto 14px; border:3px solid rgba(100,150,255,0.15);
     border-top-color:#4fc3f7; border-radius:50%; animation:cost-spin .8s linear infinite; }
@@ -157,10 +165,17 @@
 
 <div id="costs-view">
   <div class="cost-head">
-    <div class="cost-kpi total" title="Estimado DeepSeek (API externa, el mayor costo del agente) — suma de todos los runs del mes"><div class="v" id="cost-grand">$—</div><div class="l">GASTO TOTAL DEEPSEEK</div></div>
-    <div class="cost-kpi"><div class="v" id="cost-runs">—</div><div class="l">EJECUCIONES</div></div>
-    <div class="cost-kpi" id="ds-kpi" title="Saldo restante de la cuenta DeepSeek (API /user/balance)"><div class="v" id="ds-balance">$—</div><div class="l">DEEPSEEK RESTANTE</div></div>
-    <div class="cost-kpi" id="gcp-kpi" title="Gasto REAL de GCP del mes (billing export, todos los proyectos de la cuenta). El agente = procontacto-claude."><div class="v" id="cost-gcp">$—</div><div class="l">GCP REAL (billing)</div></div>
+    <div class="agent-picker"><span>Agente</span>
+      <select id="agent-select" onchange="renderAgentPanel()">
+        <option value="qa">QA</option>
+        <option value="implementer">Implementer</option>
+        <option value="deploy">Deploy</option>
+      </select>
+    </div>
+    <div class="cost-kpi total" id="kbox-grand" title="Estimado DeepSeek (API externa, el mayor costo del agente) — suma de todos los runs del mes"><div class="v" id="cost-grand">$—</div><div class="l" id="kl-grand">GASTO TOTAL DEEPSEEK</div></div>
+    <div class="cost-kpi" id="kbox-runs"><div class="v" id="cost-runs">—</div><div class="l" id="kl-runs">EJECUCIONES</div></div>
+    <div class="cost-kpi" id="ds-kpi" title="Saldo restante de la cuenta DeepSeek (API /user/balance)"><div class="v" id="ds-balance">$—</div><div class="l" id="kl-bal">DEEPSEEK RESTANTE</div></div>
+    <div class="cost-kpi" id="gcp-kpi" title="Gasto REAL de GCP del mes (billing export, todos los proyectos de la cuenta). El agente = procontacto-claude."><div class="v" id="cost-gcp">$—</div><div class="l" id="kl-gcp">GCP REAL (billing)</div></div>
     <select id="cost-month" onchange="onMonthChange(this.value)" title="Mes de los consumos"
             style="background:#141b29;color:#cfe2ff;border:1px solid #2b3654;border-radius:9px;padding:8px 11px;font-size:13px;cursor:pointer"></select>
     <input id="cost-search" placeholder="🔎 Buscar issue (ej: PDDARTEL-69)…" oninput="renderCosts()">
@@ -168,14 +183,22 @@
   </div>
   <div id="gcp-billing-body"></div>
   <div id="cost-body"></div>
+  <div id="agent-exec-body"></div>
+  <div id="agents-box">
+    <div class="agents-head">
+      <strong id="sessions-title">Sesiones</strong>
+      <span id="agent-balance" class="agent-balance">—</span>
+    </div>
+    <div id="agent-sessions"></div>
+  </div>
 </div>
 
 <div id="topbar">
-  <div id="brain-title">🧠 <span>Cortex</span></div>
+  <div id="brain-title"><span>Cortex</span></div>
   <div class="tabs">
     <button class="tab active" id="tab-2d" onclick="switchTab('2d')">2D</button>
     <button class="tab"        id="tab-costos" onclick="switchTab('costos')">Costos</button>
-    <button class="tab" id="tab-cerebro" onclick="switchTab('cerebro')" title="Vista Cerebro (red neuronal en capas)">🧠 Cerebro</button>
+    <button class="tab" id="tab-cerebro" onclick="switchTab('cerebro')" title="Vista Cerebro (red neuronal en capas)">Cerebro</button>
   </div>
   <div class="chip"><strong id="sn">—</strong>&nbsp;entidades</div>
   <div class="chip"><strong id="sl">—</strong>&nbsp;relaciones</div>
@@ -228,7 +251,9 @@
 // Capas: Proyecto → Módulo (ring pulsante por salud) → Submódulo → Bug → Skill
 // ════════════════════════════════════════════════════════════════════════════
 
-const BACKEND = 'http://localhost:8001'   // server.py (BigQuery en vivo)
+// Backend: si la página la sirve el propio server.py (local o Cloud Run) usamos MISMO ORIGEN.
+// Solo cuando el HTML se abre suelto (file://) apuntamos al server local.
+const BACKEND = location.protocol.startsWith('http') ? '' : 'http://localhost:8001'
 
 // ── Colores por tipo ──────────────────────────────────────────────────────────
 const COLORS = {
@@ -653,6 +678,7 @@ async function loadCosts(force){
     if(!costsData){ costsData = {ok:false}; renderCosts() }
   }
   loadDeepseekBalance()
+  loadAgents()
 }
 
 async function loadDeepseekBalance(){
@@ -673,6 +699,138 @@ async function loadDeepseekBalance(){
   } catch(e){ el.textContent='—'; el.style.color=''; kpi.title='No se pudo leer el balance de DeepSeek' }
 }
 
+// ── Agentes: saldo DeepSeek por key + sesiones (QA / Implementer / Deploy) ─────
+let agentsData = null
+function _fmtWhen(s){ if(!s) return '—'; try{
+  let iso=String(s).replace(' ','T')
+  if(!/[Zz]|[+\-]\d\d:?\d\d$/.test(iso)) iso+='Z'   // sin tz -> asumir UTC (evita 'Invalid Date' si ya trae +00:00)
+  const d=new Date(iso); return isNaN(d.getTime()) ? String(s) : d.toLocaleString()
+}catch(_){ return String(s) } }
+async function loadAgents(){
+  const box=document.getElementById('agents-box'); if(!box) return
+  try { const d = await tryFetch(`${BACKEND}/api/agents`, 25000); agentsData = d || {ok:false} }
+  catch(e){ agentsData = {ok:false} }
+  renderAgentPanel()
+}
+
+function _setKpi(valId, labId, value, label, color){
+  const v=document.getElementById(valId); if(v){ v.textContent=value; v.style.color = (color||'') }
+  const l=document.getElementById(labId); if(l && label!=null) l.textContent=label
+}
+function _show(id,on){ const el=document.getElementById(id); if(el) el.style.display = on?'':'none' }
+
+// El SELECTOR de agente maneja TODO el panel de Costos: KPIs de arriba + tabla de abajo + sesiones.
+function renderAgentPanel(){
+  const sel=(document.getElementById('agent-select')||{}).value || 'qa'
+  const a = (agentsData && agentsData.agents) ? agentsData.agents[sel] : null
+  const isQA = sel==='qa', isImpl = sel==='implementer', isDep = sel==='deploy'
+  // saldo DeepSeek (compartido; el KPI de arriba + el chip al lado de Sesiones)
+  renderAgentBalance(a, isQA)
+  // secciones QA-only (tabla de costos $ por proyecto + billing GCP + mes/buscador) vs tabla del agente
+  _show('gcp-billing-body', isQA); _show('cost-body', isQA)
+  _show('cost-month', isQA); _show('cost-search', isQA); _show('gcp-kpi', isQA)
+  _show('agent-exec-body', isImpl)
+  document.getElementById('sessions-title').textContent = 'Sesiones — ' + (a?a.label:sel)
+  if(isQA){
+    _setKpi('cost-grand','kl-grand', document.getElementById('cost-grand').textContent, 'GASTO TOTAL DEEPSEEK')
+    _setKpi('cost-runs','kl-runs', document.getElementById('cost-runs').textContent, 'EJECUCIONES')
+    document.getElementById('agent-exec-body').innerHTML=''
+    renderCosts()   // repuebla KPIs + tabla por-proyecto del QA
+  } else if(isImpl){
+    const loading = !agentsData
+    const k=(a&&a.kpis)||{runs:0,created:0,failed:0,deepseek_usd:0,cost_runs:0}
+    // GASTO DEEPSEEK como el QA (se registra desde 2026-07-09; $0 si aún no corrió ningún run nuevo)
+    _setKpi('cost-grand','kl-grand', loading?'…':fmtUSD(k.deepseek_usd||0), 'GASTO DEEPSEEK', '#66ffa6')
+    _setKpi('cost-runs','kl-runs', loading?'…':k.runs, 'IMPLEMENTACIONES')
+    document.getElementById('agent-exec-body').innerHTML = a ? implTable(a)
+      : (loading ? `<div class="cost-empty"><div class="cost-spinner"></div>Cargando implementaciones…</div>` : '')
+  } else { // deploy
+    const loading = !agentsData
+    const s=(a&&a.summary)||{}
+    _setKpi('cost-grand','kl-grand', loading?'…':(s.issues||0), 'ISSUES PROMOVIDOS')
+    _setKpi('cost-runs','kl-runs', loading?'…':(s.sessions||0), 'SESIONES')
+    document.getElementById('agent-exec-body').innerHTML=''
+  }
+  renderAgentSessions(a)
+}
+
+function renderAgentBalance(a, isQA){
+  const chip=document.getElementById('agent-balance'), dsEl=document.getElementById('ds-balance'), dsKpi=document.getElementById('ds-kpi')
+  let txt='—', color=''
+  const b = a && a.balance
+  if(b && b.ok){
+    const bal=Number(b.total_balance); color=(!b.is_available||bal<5)?'#ff6b6b':(bal<20?'#ffd166':'#34d399')
+    txt='$'+bal.toFixed(2)
+    if(chip) chip.innerHTML = `Saldo DeepSeek: <b style="color:${color}">${txt}</b>` + (b.is_available?'':` <span style="color:#ff6b6b">⚠ no disponible</span>`)
+  } else if(a && a.note){
+    if(chip) chip.innerHTML = `<span style="color:#8891a8">${a.note}</span>`
+    // deploy: mostrar el saldo compartido (el del QA) en el KPI de arriba
+    const qa = agentsData && agentsData.agents && agentsData.agents.qa && agentsData.agents.qa.balance
+    if(qa && qa.ok){ const bal=Number(qa.total_balance); color=(!qa.is_available||bal<5)?'#ff6b6b':(bal<20?'#ffd166':'#34d399'); txt='$'+bal.toFixed(2) }
+  } else {
+    if(chip) chip.innerHTML = `<span style="color:#8891a8">saldo n/d</span>`
+  }
+  if(dsEl){ dsEl.textContent=txt; dsEl.style.color=color }
+  if(dsKpi) dsKpi.title = 'Saldo DeepSeek' + (isQA?' del QA':'') + (a&&a.note?' — '+a.note:'')
+}
+
+function renderAgentSessions(a){
+  const sessEl=document.getElementById('agent-sessions'); if(!sessEl) return
+  if(!a){   // agentsData aún no llegó (el fetch tarda ~6-8s) vs. falló de verdad
+    const loading = !agentsData
+    sessEl.innerHTML = loading
+      ? `<div class="cost-empty"><div class="cost-spinner"></div>Cargando datos de agentes…</div>`
+      : `<div class="cost-empty">Sin datos para este agente.</div>`
+    return
+  }
+  const s=a.summary||{}
+  let h = `<div class="agents-sum">${s.sessions||0} sesiones · ${s.msgs||0} interacciones · ${s.issues||0} issues · última ${_fmtWhen(s.last_ts)}</div>`
+  if(!a.sessions || !a.sessions.length){ h += `<div class="cost-empty">Sin sesiones registradas.</div>` }
+  else {
+    h += `<table class="cost-tbl"><thead><tr><th class="l">Issue</th><th class="l">Sesión</th><th>Interacc.</th><th class="l">Tipos</th><th class="l">Última actividad</th></tr></thead><tbody>`
+    for(const x of a.sessions){
+      h += `<tr><td class="l" style="color:#cfe2ff">${x.issue||'—'}</td>`
+         + `<td class="l" style="color:#6b7a94;font-size:11px">${(x.session_id||'').slice(0,14)||'—'}</td>`
+         + `<td>${x.interactions??'—'}</td><td class="l">${x.kinds||'—'}</td>`
+         + `<td class="l">${_fmtWhen(x.last_ts)}</td></tr>`
+    }
+    h += `</tbody></table>`
+  }
+  sessEl.innerHTML = h
+}
+
+// Implementer: tabla de implementaciones por proyecto (NO tiene costo $; muestra componentes creados/fallados).
+let implExpanded=new Set()
+function toggleImplProj(p){ implExpanded.has(p)?implExpanded.delete(p):implExpanded.add(p); renderAgentPanel() }
+function implTable(a){
+  if(a && a.exec_error) return `<div class="cost-empty">No pude leer las implementaciones.<br><code>${a.exec_error}</code></div>`
+  const bp=(a&&a.by_project)||[], ex=(a&&a.execs)||[]
+  if(!bp.length){ return `<div class="cost-empty">Sin implementaciones registradas.<br>El Implementer escribe una fila por run en <code>impl_agent.implementations</code> (no registra costo $/tokens en BQ).</div>` }
+  let h=`<div class="agents-sum">Nota: el Implementer no registra costo $/tokens por run — se muestran RESULTADOS (componentes) por proyecto. Click para expandir.</div>`
+  h+=`<table class="cost-tbl"><thead><tr><th class="l">Proyecto</th><th>Runs</th><th>Creados</th><th>Fallados</th><th>Skipped</th><th class="l">Último</th></tr></thead><tbody>`
+  for(const p of bp){
+    const open=implExpanded.has(p.project)
+    h+=`<tr class="proj-row" onclick="toggleImplProj('${(p.project||'').replace(/'/g,"")}')"><td class="l proj-name"><span class="caret" style="transform:rotate(${open?90:0}deg)">▶</span> ${p.project}</td>`
+     +`<td>${p.runs}</td><td class="usd">${p.created}</td><td style="color:${p.failed?'#ff6b6b':'#b8e0c8'}">${p.failed}</td><td>${p.skipped}</td>`
+     +`<td class="l">${_fmtWhen(p.last_run)}</td></tr>`
+    if(open){
+      const rows=ex.filter(e=>e.project===p.project)
+      h+=`<tr class="exec-row"><td colspan="6">${implExecTable(rows)}</td></tr>`
+    }
+  }
+  return h+`</tbody></table>`
+}
+function implExecTable(rows){
+  if(!rows.length) return `<div class="cost-empty">Sin runs.</div>`
+  let h=`<table class="cost-tbl"><thead><tr><th class="l">Issue</th><th class="l">Decisión</th><th class="l">Env</th><th>Dry-run</th><th>Creados</th><th>Fallados</th><th class="l">Fecha</th><th class="l">Root cause</th></tr></thead><tbody>`
+  for(const e of rows){
+    h+=`<tr><td class="l" style="color:#cfe2ff">${e.issue||'—'}</td><td class="l">${e.decision||'—'}</td><td class="l">${e.env||'—'}</td>`
+     +`<td>${e.dry_run_ok===true?'✓':(e.dry_run_ok===false?'✗':'—')}</td><td class="usd">${e.created}</td><td style="color:${e.failed?'#ff6b6b':'#b8e0c8'}">${e.failed}</td>`
+     +`<td class="l">${_fmtWhen(e.run_date)}</td><td class="l" style="color:#8891a8;max-width:280px">${(e.root_cause||'').slice(0,120)}</td></tr>`
+  }
+  return h+`</tbody></table>`
+}
+
 function execTable(rows, showProj){
   if(!rows.length) return `<div class="cost-empty">Sin ejecuciones.</div>`
   let h = `<table class="cost-tbl"><thead><tr><th class="l">Issue</th>${showProj?'<th class="l">Proy</th>':''}`
@@ -689,6 +847,10 @@ function execTable(rows, showProj){
 }
 
 function renderCosts(){
+  // La vista de costos $ (KPIs + tabla por-proyecto) es SOLO del QA. Si el selector muestra otro agente,
+  // no tocar el DOM (el auto-refresh de 30s no debe pisar los KPIs/tabla del agente seleccionado).
+  const _sel=(document.getElementById('agent-select')||{}).value||'qa'
+  if(_sel!=='qa') return
   const body=document.getElementById('cost-body'), grand=document.getElementById('cost-grand'), runs=document.getElementById('cost-runs')
   if(!costsData || !costsData.ok){
     grand.textContent='$0'; runs.textContent='0'

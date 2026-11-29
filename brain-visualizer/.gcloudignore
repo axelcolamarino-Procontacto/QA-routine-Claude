@@ -1,0 +1,10 @@
+.git/
+.gitignore
+__pycache__/
+*.pyc
+sa.json
+*-key.json
+*.pem
+.env
+*.BACKUP-funcional.*
+server.py.pre-hub

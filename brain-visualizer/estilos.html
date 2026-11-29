@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1e1e1e">
+<title>Cortex · vista gráfica</title>
+<style>
+:root{color-scheme:dark;--bg:#1e1e1e;--menu:#242424;--border:#3d3d3d;--text:#dcddde;--muted:#a7a7a7;--faint:#747474;--accent:#7f6df2}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font:12px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#graph{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}#graph.dragging{cursor:grabbing}
+.hud{position:fixed;z-index:5;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:8px;pointer-events:none}.hud>*{pointer-events:auto}
+.brand,.agent-button,.stats,.icon-button{border:1px solid rgba(255,255,255,.07);background:rgba(36,36,36,.88);box-shadow:0 2px 10px rgba(0,0,0,.28);backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:8px;height:31px;padding:0 10px;border-radius:7px;font-weight:600}.brand::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px #7f6df2aa}.brand small{font-weight:400;color:var(--faint)}
+.agent-picker{position:relative}.agent-button{height:31px;min-width:106px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 0 10px;border-radius:7px;color:var(--text);font-weight:600;cursor:pointer}.agent-button:hover,.agent-button[aria-expanded=true]{background:#303030}.agent-button svg{width:13px;height:13px;transition:transform .16s}.agent-button[aria-expanded=true] svg{transform:rotate(180deg)}.agent-menu{position:absolute;top:37px;left:0;width:172px;padding:5px;border:1px solid var(--border);border-radius:8px;background:rgba(36,36,36,.98);box-shadow:0 10px 30px rgba(0,0,0,.48);backdrop-filter:blur(12px);transform-origin:top left;transition:opacity .14s,transform .14s}.agent-menu.closed{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-4px) scale(.98)}.agent-menu-label{padding:5px 8px 6px;color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.06em}.agent-option{width:100%;height:32px;display:flex;align-items:center;gap:8px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);text-align:left;cursor:pointer}.agent-option:hover,.agent-option[aria-selected=true]{background:#34313f;color:var(--text)}.agent-option::before{content:"";width:7px;height:7px;border-radius:50%;background:#555}.agent-option[aria-selected=true]::before{background:var(--accent);box-shadow:0 0 8px #7f6df288}.agent-option .check{margin-left:auto;opacity:0;color:var(--accent)}.agent-option[aria-selected=true] .check{opacity:1}
+.spacer{flex:1}.stats{height:29px;display:flex;align-items:center;padding:0 9px;border-radius:6px;color:var(--faint);font-variant-numeric:tabular-nums}button{font:inherit}
+.icon-button{height:31px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 9px;border-radius:7px;color:var(--muted);cursor:pointer}.icon-button:hover{background:#303030;color:var(--text)}
+svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.panel{position:fixed;z-index:8;top:12px;right:12px;width:292px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:none;background:rgba(36,36,36,.97);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.45);backdrop-filter:blur(12px);transition:opacity .14s,transform .14s}.panel::-webkit-scrollbar{display:none}.panel.closed{opacity:0;visibility:hidden;pointer-events:none;transform:translateX(8px) scale(.985)}
+.panel-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;height:38px;padding:0 7px 0 12px;background:#242424;border-bottom:1px solid var(--border)}.panel-head strong{flex:1;font-size:12px}.plain-icon{width:28px;height:28px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer}.plain-icon:hover{background:#383838;color:var(--text)}
+.section{padding:8px 12px 11px;border-bottom:1px solid var(--border)}.section:last-child{border-bottom:0}.section h3{margin:0 0 8px;font-size:12px;font-weight:600}.field{margin:0 0 9px}.field:last-child{margin-bottom:0}.field label{display:flex;justify-content:space-between;gap:8px;color:var(--muted);margin-bottom:3px}.field output{color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:14px;margin:0;accent-color:var(--accent)}input[type=search]{width:100%;height:30px;padding:0 9px 0 29px;border:1px solid #3c3c3c;border-radius:5px;outline:0;background:#1b1b1b;color:var(--text);font:inherit;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237d7d7d' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:8px center}input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.colors{display:grid;gap:9px}.color-row{display:grid;grid-template-columns:24px minmax(0,1fr) 62px 25px;align-items:center;gap:6px;color:var(--muted)}.color-row input[type=color]{width:24px;height:20px;padding:1px;border:1px solid #4a4a4a;border-radius:5px;background:#303030;cursor:pointer}.color-row .group-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.count{text-align:right;color:var(--faint);font-variant-numeric:tabular-nums}.ring-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border);color:var(--muted)}.ring-toggle input{width:16px;height:16px;accent-color:var(--accent)}.wide{width:100%;height:30px;border:1px solid #444;border-radius:5px;background:#303030;color:var(--muted);cursor:pointer}.wide:hover{background:#383838;color:var(--text)}
+.icon-button.icon-only{width:31px;padding:0}.icon-button.is-animating{color:var(--accent);background:#34313f}
+#tip{position:fixed;z-index:10;display:none;max-width:310px;pointer-events:none;padding:7px 9px;border:1px solid #444;border-radius:6px;background:#242424;box-shadow:0 8px 24px #0009}#tip b{display:block;font-weight:600}#tip span{color:var(--muted)}
+#loading{position:fixed;z-index:20;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--bg);color:var(--muted)}#loading::before{content:"";width:17px;height:17px;border:2px solid #444;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.brand small,.stats{display:none}.panel{top:8px;right:8px;max-height:calc(100vh - 16px)}}
+</style>
+</head>
+<body>
+<canvas id="graph" aria-label="Grafo de conocimiento de Cortex"></canvas>
+<div class="hud"><div class="brand">Cortex <small>vista gráfica</small></div><div class="agent-picker" id="agentPicker"><button class="agent-button" id="agentButton" aria-haspopup="listbox" aria-expanded="false" aria-controls="agentMenu"><span id="agentLabel">QA</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div class="agent-menu closed" id="agentMenu" role="listbox" aria-label="Agente del grafo"><div class="agent-menu-label">Agente del grafo</div><button class="agent-option" role="option" data-agent="qa" aria-selected="true">QA<span class="check">✓</span></button><button class="agent-option" role="option" data-agent="implementer" aria-selected="false">Implementer<span class="check">✓</span></button></div></div><div class="spacer"></div><div class="stats" id="stats"></div><button class="icon-button icon-only" id="animateGraph" title="Iniciar animación temporal" aria-label="Iniciar animación temporal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4-1-1M18 7l1-1M20 11h2M17.8 16.8 19 18M14 15 5 24l-5-5 9-9 5 5ZM9 10l5 5M11 2v2"/></svg></button><button class="icon-button" id="openPanel" aria-controls="panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Controles</button></div>
+<aside class="panel closed" id="panel" aria-hidden="true">
+  <div class="panel-head"><strong>Opciones del grafo</strong><button class="plain-icon" id="fitTop" title="Reencuadrar" aria-label="Reencuadrar"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg></button><button class="plain-icon" id="closePanel" title="Cerrar" aria-label="Cerrar controles"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="section"><h3>Filtros</h3><input type="search" id="search" placeholder="Buscar nodos…"></div>
+  <div class="section"><h3>Grupos</h3><div class="colors" id="colors"></div><label class="ring-toggle"><span>Anillos por proyecto</span><input id="ringMode" type="checkbox" checked></label></div>
+  <div class="section"><h3>Mostrar</h3><div class="field"><label>Tamaño del nodo <output id="nodeSizeOut"></output></label><input id="nodeSize" type="range" min="0.1" max="3" step="0.001"></div><div class="field"><label>Grosor de la línea <output id="lineSizeOut"></output></label><input id="lineSize" type="range" min="0.02" max="2" step="0.001"></div><div class="field"><label>Umbral de desvanecimiento <output id="textFadeOut"></output></label><input id="textFade" type="range" min="-1" max="3" step="0.01"></div></div>
+  <div class="section"><h3>Fuerzas</h3><div class="field"><label>Fuerza centrípeta <output id="centerOut"></output></label><input id="center" type="range" min="0" max="1" step="0.001"></div><div class="field"><label>Fuerza de repelencia <output id="repelOut"></output></label><input id="repel" type="range" min="0" max="20" step="0.001"></div><div class="field"><label>Fuerza de enlace <output id="linkOut"></output></label><input id="link" type="range" min="0" max="1" step="0.001"></div><div class="field"><label>Distancia de enlace <output id="distanceOut"></output></label><input id="distance" type="range" min="30" max="500" step="1"></div><button class="wide" id="fit">Reencuadrar</button></div>
+</aside>
+<div id="tip"></div><div id="loading">Cargando Cortex…</div>
+<script>
+(() => {
+'use strict';
+// Ajustes visuales iniciales de Cortex.
+const config={centerStrength:.413073170731707,repelStrength:11.9028670543822,linkStrength:.612878048780488,linkDistance:200,nodeSizeMultiplier:1.45096585365854,lineSizeMultiplier:.135375609756098,textFadeMultiplier:1.2,scale:.04609053497942317};
+const GROUPS=[{id:'bugs',label:'Bugs',color:'#dc7057',size:1},{id:'submodulos',label:'Submódulos',color:'#8496a6',size:1},{id:'modulos',label:'Módulos',color:'#58b79a',size:1},{id:'proyectos',label:'Proyectos',color:'#5487d9',size:1},{id:'globales',label:'Skills globales',color:'#3e3f3b',size:1},{id:'skills',label:'Skills',color:'#d69e3c',size:1}];
+const groupById=new Map(GROUPS.map(g=>[g.id,g])),hierarchy=new Set(['contains_module','has_submodule','has_open_bug']);
+const linkId=v=>typeof v==='string'?v:v.id,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),curve=(v,f)=>(Math.pow(f,1-v)-f)/(1-f),parseTime=v=>{const t=Date.parse(v||'');return Number.isFinite(t)?t:0};
+const canvas=document.getElementById('graph'),ctx=canvas.getContext('2d',{alpha:false}),panel=document.getElementById('panel'),openPanel=document.getElementById('openPanel'),tip=document.getElementById('tip'),loading=document.getElementById('loading'),agentPicker=document.getElementById('agentPicker'),agentButton=document.getElementById('agentButton'),agentMenu=document.getElementById('agentMenu'),agentLabel=document.getElementById('agentLabel');
+const AGENT_LABELS={qa:'QA',implementer:'Implementer'};
+let dpr=Math.min(devicePixelRatio||1,2),width=innerWidth,height=innerHeight,scale=config.scale,targetScale=config.scale,panX=width/2,panY=height/2;
+let nodes=[],links=[],byId=new Map(),projectLayouts=new Map(),worker=null,firstFrame=true,hover=null,query='',panning=false,dragging=null,lastPointer=null,ringMode=true;
+let progressionEvents=[],progressionVisibleNodes=null,progressionVisibleLinks=null,progressionRun=0,progressionRaf=0,progressionAppliedCount=-1,progressionWorkerNodes=new Set(),progressionWorkerLinks=new Set();
+let currentAgent='qa',graphLoadRun=0,fitOnFirstFrame=false;try{const savedAgent=localStorage.getItem('cortexGraphAgent');if(AGENT_LABELS[savedAgent])currentAgent=savedAgent}catch{}
+
+function family(n){return n._global?'globales':n.type==='project'?'proyectos':n.type==='module'?'modulos':n.type==='bug'?'bugs':n.type==='skill'?'skills':'submodulos'}
+function prepare(raw){
+  nodes=raw.nodes.map(n=>({...n,x:0,y:0,weight:0,_global:false,_cluster:null,_time:parseTime(n.first_seen),_fade:1,_ringT:1,_ringFrom:null,_orbitPhase:stableAngle(n.id+'|orbit'),_orbitSpeed:(stableNoise(n.id+'|orbit-speed')>.5?1:-1)*(.00018+stableNoise(n.id+'|orbit-rate')*.0002)}));byId=new Map(nodes.map(n=>[n.id,n]));
+  const projects=new Set(nodes.filter(n=>n.type==='project').map(n=>n.id)),parent=new Map();
+  for(const e of raw.links)if(hierarchy.has(e.relation)&&!parent.has(linkId(e.target)))parent.set(linkId(e.target),linkId(e.source));
+  for(const n of nodes){
+    if(projects.has(n.id))n._cluster=n.id;else{let cur=n.id;for(let hop=0;hop<8;hop++){const next=parent.get(cur);if(!next)break;if(projects.has(next)){n._cluster=next;break}cur=next}if(!n._cluster&&projects.has(n.project))n._cluster=n.project}
+    n._global=n.type==='skill'&&!n._cluster;n._parent=parent.get(n.id)||null;n.group=family(n);
+  }
+  orbitCX=null;orbitCY=null;
+  links=raw.links.map(e=>({source:linkId(e.source),target:linkId(e.target),relation:e.relation,first_seen:e.first_seen,_time:parseTime(e.first_seen),_fade:1})).filter(e=>byId.has(e.source)&&byId.has(e.target)).filter(e=>!byId.get(e.source)._global&&!byId.get(e.target)._global);
+  links.forEach((e,index)=>{e._index=index;byId.get(e.source).weight++;byId.get(e.target).weight++});buildProjectRings();buildProgressionEvents();
+}
+function ringLevel(n){return n.type==='project'?0:n.type==='skill'?1:n.type==='module'?2:n.type==='bug'?4:3}
+function stableAngle(text){let h=2166136261;for(const c of String(text)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return((h>>>0)%10000)/10000*Math.PI*2}
+function stableNoise(text){return stableAngle(text)/Math.PI/2}
+function buildProjectRings(){
+  const clusters=new Map();projectLayouts=new Map();for(const n of nodes){n._ringOffset=null;if(n._global||!n._cluster)continue;if(!clusters.has(n._cluster))clusters.set(n._cluster,[[],[],[],[],[]]);clusters.get(n._cluster)[ringLevel(n)].push(n)}
+  for(const [projectId,levels] of clusters){
+    const project=byId.get(projectId);if(project)project._ringOffset={x:0,y:0};let outerEdge=project?nodeSize(project):24;
+    for(let level=1;level<=4;level++){
+      const list=levels[level].sort((a,b)=>String(a._parent||'').localeCompare(String(b._parent||''))||String(a.id).localeCompare(String(b.id)));
+      if(!list.length)continue;const sizes=list.map(nodeSize).sort((a,b)=>a-b),packingRadius=sizes[Math.floor((sizes.length-1)*.72)],largestRadius=sizes[sizes.length-1],nodeGap=packingRadius*1.25+6,levelGap=packingRadius*.85+8,ringStep=packingRadius*2+nodeGap;let cursor=0,radius=outerEdge+packingRadius+levelGap;const ringSpecs=[];
+      let testRadius=radius,totalCapacity=0;while(totalCapacity<list.length){const capacity=Math.max(7,Math.floor(Math.PI*2*testRadius*.84/ringStep));ringSpecs.push({radius:testRadius,capacity,count:0});totalCapacity+=capacity;testRadius+=ringStep}
+      const shares=ringSpecs.map((spec,index)=>{const exact=list.length*spec.capacity/totalCapacity,base=Math.floor(exact);return{index,base,fraction:exact-base}});let assigned=shares.reduce((sum,s)=>sum+s.base,0);shares.sort((a,b)=>b.fraction-a.fraction);for(let i=0;i<list.length-assigned;i++)shares[i%shares.length].base++;shares.sort((a,b)=>a.index-b.index);for(const share of shares)ringSpecs[share.index].count=share.base
+      const ellipse=.78+stableNoise(projectId+'|ellipse')*.34,tilt=stableAngle(projectId+'|tilt');
+      for(let ring=0;ring<ringSpecs.length;ring++){const spec=ringSpecs[ring],take=spec.count,rotation=stableAngle(projectId+'|'+level+'|'+ring),waveA=stableAngle(projectId+'|'+level+'|wave-a'),waveB=stableAngle(projectId+'|'+level+'|wave-b');for(let i=0;i<take;i++){const node=list[cursor+i],baseAngle=rotation+(i+.5)/take*Math.PI*2,angle=baseAngle+.035*Math.sin(baseAngle*3+waveB)+(stableNoise(node.id+'|angle')-.5)*.02,wave=1+.035*Math.sin(baseAngle*2+waveA)+.016*Math.sin(baseAngle*5+waveB)+(stableNoise(node.id+'|soft')-.5)*.012,organic=spec.radius*wave,ex=Math.cos(angle)*organic,ey=Math.sin(angle)*organic*ellipse,nodeX=ex*Math.cos(tilt)-ey*Math.sin(tilt),nodeY=ex*Math.sin(tilt)+ey*Math.cos(tilt);node._ringOffset={x:nodeX,y:nodeY}}cursor+=take}
+      outerEdge=ringSpecs[ringSpecs.length-1].radius+Math.max(packingRadius,Math.min(largestRadius,packingRadius*1.45));
+    }
+    projectLayouts.set(projectId,{id:projectId,radius:Math.max(60,outerEdge+12),count:levels.reduce((sum,list)=>sum+list.length,0),cx:null,cy:null,rawX:0,rawY:0,spinPhase:stableAngle(projectId+'|spin'),spinSpeed:(stableNoise(projectId+'|spin-direction')>.5?1:-1)*(.000045+stableNoise(projectId+'|spin-speed')*.000035),driftPhase:stableAngle(projectId+'|drift'),driftSpeed:(stableNoise(projectId+'|drift-direction')>.5?1:-1)*(.00006+stableNoise(projectId+'|drift-speed')*.00004)});
+  }
+}
+// Las agrupaciones hacen una vuelta en poco mas de dos minutos. El contorno
+// conserva las posiciones que resultan de las fuerzas, para verse organico.
+const ORBIT_SPEED=.00005;let orbitCX=null,orbitCY=null;
+function applyMajorOrbit(now){
+  // Rotacion alrededor de un nucleo fijo. El centro sale de la fisica, nunca
+  // de rx/ry, para no realimentar el calculo ni comprimir los grupos por cuadro.
+  let sx=0,sy=0,c=0;
+  for(const n of nodes){if(!visibleNode(n))continue;sx+=n.x;sy+=n.y;c++}
+  if(!c)return;
+  const tx=sx/c,ty=sy/c;
+  if(orbitCX===null){orbitCX=tx;orbitCY=ty}else{orbitCX+=(tx-orbitCX)*.02;orbitCY+=(ty-orbitCY)*.02}
+  const a=now*ORBIT_SPEED,cos=Math.cos(a),sin=Math.sin(a);
+  for(const n of nodes){
+    if(n===dragging)continue;
+    const dx=n.rx-orbitCX,dy=n.ry-orbitCY;
+    n.rx=orbitCX+dx*cos-dy*sin;
+    n.ry=orbitCY+dx*sin+dy*cos;
+  }
+}
+function updateRenderPositions(now=performance.now()){
+  if(!ringMode){for(const n of nodes){if(n===dragging){n.rx=n.x;n.ry=n.y;continue}const radius=clamp(nodeSize(n)*.35+1.5,3,10),angle=now*n._orbitSpeed+n._orbitPhase;n.rx=n.x+Math.cos(angle)*radius;n.ry=n.y+Math.sin(angle)*radius*.72}applyMajorOrbit(now);return}
+  const centers=new Map();for(const n of nodes){if(!visibleNode(n)||n._global||!n._cluster)continue;let c=centers.get(n._cluster);if(!c){c={x:0,y:0,count:0,radius:0};centers.set(n._cluster,c)}c.x+=n.x;c.y+=n.y;c.count++;if(n._ringOffset)c.radius=Math.max(c.radius,Math.hypot(n._ringOffset.x,n._ringOffset.y))}
+  for(const c of centers){c[1].x/=c[1].count;c[1].y/=c[1].count}
+  const layouts=[];for(const [id,c] of centers){const layout=projectLayouts.get(id);if(!layout)continue;layout.rawX=c.x;layout.rawY=c.y;layout.activeRadius=Math.max(60,c.radius+30);layout.activeCount=c.count;if(layout.cx===null){layout.cx=c.x;layout.cy=c.y}else{layout.cx+=(c.x-layout.cx)*.006;layout.cy+=(c.y-layout.cy)*.006}layouts.push(layout)}
+  for(let iteration=0;iteration<8;iteration++)for(let i=0;i<layouts.length;i++)for(let j=i+1;j<layouts.length;j++){const a=layouts[i],b=layouts[j];let dx=b.cx-a.cx,dy=b.cy-a.cy,dist=Math.hypot(dx,dy);if(dist<.01){const angle=stableAngle(a.id+'|'+b.id);dx=Math.cos(angle);dy=Math.sin(angle);dist=1}const minimum=a.activeRadius+b.activeRadius+90;if(dist>=minimum)continue;const push=(minimum-dist)/dist*.52;a.cx-=dx*push*.5;a.cy-=dy*push*.5;b.cx+=dx*push*.5;b.cy+=dy*push*.5}
+  let rawX=0,rawY=0,packedX=0,packedY=0,total=0;for(const layout of layouts){const weight=Math.max(1,layout.activeCount);rawX+=layout.rawX*weight;rawY+=layout.rawY*weight;packedX+=layout.cx*weight;packedY+=layout.cy*weight;total+=weight}if(total){const dx=rawX/total-packedX/total,dy=rawY/total-packedY/total;for(const layout of layouts){layout.cx+=dx;layout.cy+=dy}}
+  for(const n of nodes){
+    const c=n._cluster&&projectLayouts.get(n._cluster),o=n._ringOffset;
+    if(c&&o){
+      let ox=o.x,oy=o.y;if(n._ringT<.999){n._ringT=n._ringT*.9+.1;const from=n._ringFrom||{x:0,y:0};ox=from.x+(o.x-from.x)*n._ringT;oy=from.y+(o.y-from.y)*n._ringT}else n._ringT=1;
+      const level=ringLevel(n),spin=now*c.spinSpeed*(1+(4-level)*.11)+c.spinPhase,cos=Math.cos(spin),sin=Math.sin(spin),rotatedX=ox*cos-oy*sin,rotatedY=ox*sin+oy*cos,driftRadius=Math.min(42,Math.max(12,(c.activeRadius||60)*.07)),centerX=c.cx+Math.cos(now*c.driftSpeed+c.driftPhase)*driftRadius,centerY=c.cy+Math.sin(now*c.driftSpeed+c.driftPhase)*driftRadius*.72,microRadius=n===dragging?0:Math.min(5,Math.max(1.5,nodeSize(n)*.16)),microAngle=now*n._orbitSpeed+n._orbitPhase;
+      n.rx=centerX+rotatedX+Math.cos(microAngle)*microRadius;n.ry=centerY+rotatedY+Math.sin(microAngle)*microRadius*.72;
+    }else if(n===dragging){n.rx=n.x;n.ry=n.y}else{const radius=clamp(nodeSize(n)*.35+1.5,3,10),angle=now*n._orbitSpeed+n._orbitPhase;n.rx=n.x+Math.cos(angle)*radius;n.ry=n.y+Math.sin(angle)*radius*.72}
+  }  applyMajorOrbit(now);
+}
+function forceValues(){return{centerStrength:curve(config.centerStrength,.01),repelStrength:config.repelStrength**3,linkStrength:curve(config.linkStrength,.01),linkDistance:config.linkDistance}}
+function seedAndStart(){
+  worker?.terminate();
+  const payload={},outer=Math.sqrt((60*nodes.length*60)/Math.PI);
+  for(const n of nodes){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*outer;n.x=Math.cos(a)*r;n.y=Math.sin(a)*r;payload[n.id]=[n.x,n.y]}
+  worker=new Worker('/cortex-sim.js',{name:'Cortex Graph Worker'});
+  worker.onmessage=e=>{if(e.data.ignore)return;const ids=e.data.id,p=new Float32Array(e.data.buffer);for(let i=0;i<ids.length;i++){const n=byId.get(ids[i]);if(n){n.x=p[2*i];n.y=p[2*i+1]}}if(firstFrame){firstFrame=false;loading.style.display='none';if(fitOnFirstFrame){fitOnFirstFrame=false;fit()}}};
+  worker.onerror=()=>{loading.textContent='No se pudo iniciar el motor gráfico de Cortex'};
+  worker.postMessage({nodes:payload,links:links.map(e=>[e.source,e.target]),forces:forceValues(),alpha:.3,run:true});
+  progressionWorkerNodes=new Set(nodes.map(n=>n.id));progressionWorkerLinks=new Set(links.map(e=>e._index));
+}
+function updateForces(){worker?.postMessage({forces:forceValues(),alpha:.3,run:true})}
+function nodeSize(n){return config.nodeSizeMultiplier*(groupById.get(n.group)?.size||1)*Math.max(8,Math.min(3*Math.sqrt(n.weight+1),30))}
+const screenX=n=>panX+n.rx*scale,screenY=n=>panY+n.ry*scale,screenRadius=n=>nodeSize(n)*Math.sqrt(scale);
+function visibleNode(n){return progressionVisibleNodes===null||progressionVisibleNodes.has(n.id)}
+function visibleLink(e){return progressionVisibleLinks===null||progressionVisibleLinks.has(e._index)}
+function connected(a,b){if(!a||!b)return false;return links.some(e=>visibleLink(e)&&((e.source===a.id&&e.target===b.id)||(e.target===a.id&&e.source===b.id)))}
+function buildProgressionEvents(){progressionEvents=[];const linked=new Set();for(const e of links){linked.add(e.source);linked.add(e.target);if(!e._time)e._time=Math.max(byId.get(e.source)?._time||0,byId.get(e.target)?._time||0);progressionEvents.push({kind:'link',time:e._time||-1,link:e,key:e.source+'|'+e.target+'|'+e.relation})}for(const n of nodes)if(!linked.has(n.id))progressionEvents.push({kind:'node',time:n._time||-1,node:n,key:n.id});progressionEvents.sort((a,b)=>a.time-b.time||(a.kind==='node'?-1:1)-(b.kind==='node'?-1:1)||a.key.localeCompare(b.key))}
+function updateStats(){let nodeCount=nodes.length,linkCount=links.length;if(progressionVisibleNodes!==null){nodeCount=progressionVisibleNodes.size;linkCount=progressionVisibleLinks.size}document.getElementById('stats').textContent=nodeCount+' nodos · '+linkCount+' aristas'}
+function pushProgressionToWorker(){
+  if(!worker)return;const payload={},visibleLinks=[],previousNodes=progressionWorkerNodes,newNodes=[];
+  for(const id of progressionVisibleNodes){payload[id]=null;if(!previousNodes.has(id))newNodes.push(byId.get(id))}
+  for(const index of progressionVisibleLinks){const e=links[index];if(e&&progressionVisibleNodes.has(e.source)&&progressionVisibleNodes.has(e.target))visibleLinks.push([e.source,e.target])}
+  let outerRadius=0;for(const id of previousNodes){if(!progressionVisibleNodes.has(id))continue;const n=byId.get(id);if(n&&Number.isFinite(n.x)&&Number.isFinite(n.y))outerRadius=Math.max(outerRadius,Math.hypot(n.x,n.y))}
+  const area=60*newNodes.length*60,jitter=Math.sqrt(area),band=Math.sqrt(area/Math.PI+outerRadius*outerRadius)-outerRadius;
+  for(const n of newNodes){
+    let x=0,y=0,count=0;for(const index of progressionVisibleLinks){const e=links[index];if(!e)continue;const other=e.source===n.id?e.target:e.target===n.id?e.source:null;if(!other||!previousNodes.has(other)||!progressionVisibleNodes.has(other))continue;const neighbor=byId.get(other);if(neighbor&&Number.isFinite(neighbor.x)&&Number.isFinite(neighbor.y)){x+=neighbor.x;y+=neighbor.y;count++}}
+    if(count){x=x/count+(Math.random()-.5)*jitter;y=y/count+(Math.random()-.5)*jitter}else{const angle=Math.random()*Math.PI*2,radius=outerRadius+Math.sqrt(Math.random())*band;x=Math.cos(angle)*radius;y=Math.sin(angle)*radius}
+    n.x=x;n.y=y;n._fade=0;n._ringT=0;const parent=byId.get(n._parent);n._ringFrom=parent&&previousNodes.has(parent.id)&&parent._ringOffset?{x:parent._ringOffset.x,y:parent._ringOffset.y}:{x:0,y:0};payload[n.id]=[x,y]
+  }
+  for(const index of progressionVisibleLinks)if(!progressionWorkerLinks.has(index)){const e=links[index];if(e)e._fade=0}
+  worker.postMessage({nodes:payload,links:visibleLinks,alpha:.3,run:true});progressionWorkerNodes=new Set(progressionVisibleNodes);progressionWorkerLinks=new Set(progressionVisibleLinks);updateStats()
+}
+function applyProgression(count){if(count===progressionAppliedCount)return;progressionAppliedCount=count;const visibleNodes=new Set(),visibleLinks=new Set();for(let i=0;i<count&&i<progressionEvents.length;i++){const event=progressionEvents[i];if(event.kind==='node')visibleNodes.add(event.node.id);else{visibleNodes.add(event.link.source);visibleNodes.add(event.link.target);visibleLinks.add(event.link._index)}}progressionVisibleNodes=visibleNodes;progressionVisibleLinks=visibleLinks;pushProgressionToWorker()}
+function finishProgression(run){if(run!==progressionRun)return;progressionVisibleNodes=null;progressionVisibleLinks=null;document.getElementById('animateGraph').classList.remove('is-animating');const payload={};for(const n of nodes)payload[n.id]=null;worker?.postMessage({nodes:payload,links:links.map(e=>[e.source,e.target]),alpha:.3,run:true});progressionWorkerNodes=new Set(nodes.map(n=>n.id));progressionWorkerLinks=new Set(links.map(e=>e._index));updateStats()}
+function renderProgression(){const run=++progressionRun;if(progressionRaf)cancelAnimationFrame(progressionRaf);progressionAppliedCount=-1;const animateButton=document.getElementById('animateGraph');animateButton.classList.add('is-animating');let undated=0;while(undated<progressionEvents.length&&progressionEvents[undated].time<0)undated++;const startCount=Math.min(progressionEvents.length,Math.max(1,undated+1)),speed=clamp(.5*Math.sqrt(progressionEvents.length),5,100),started=performance.now();applyProgression(startCount);const step=now=>{if(run!==progressionRun)return;const count=Math.min(progressionEvents.length,startCount+Math.floor(speed*(now-started)/1000));applyProgression(count);if(count<progressionEvents.length)progressionRaf=requestAnimationFrame(step);else finishProgression(run)};progressionRaf=requestAnimationFrame(step)}
+document.getElementById('animateGraph').onclick=renderProgression;
+function draw(){
+  updateRenderPositions();scale=scale*.85+targetScale*.15;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#1e1e1e';ctx.fillRect(0,0,width,height);ctx.lineWidth=Math.max(.08,config.lineSizeMultiplier);
+  for(const e of links){const a=byId.get(e.source),b=byId.get(e.target);if(!a||!b||!visibleLink(e)||!visibleNode(a)||!visibleNode(b))continue;e._fade=e._fade*.9+.1;const active=hover&&(a===hover||b===hover);ctx.globalAlpha=(hover&&!active?.04:active?.9:.2)*e._fade;ctx.strokeStyle=active?'#7f6df2':'#55575a';ctx.beginPath();ctx.moveTo(screenX(a),screenY(a));ctx.lineTo(screenX(b),screenY(b));ctx.stroke()}
+  const hasQuery=query.length>0;for(const n of nodes){if(!visibleNode(n))continue;n._fade=n._fade*.9+.1;const match=!hasQuery||(n.name||n.id).toLocaleLowerCase().includes(query),related=!hover||n===hover||connected(n,hover);ctx.globalAlpha=(match?1:.12)*(related?1:.2)*n._fade;ctx.fillStyle=n===hover?'#7f6df2':groupById.get(n.group).color;ctx.beginPath();ctx.arc(screenX(n),screenY(n),screenRadius(n),0,Math.PI*2);ctx.fill()}
+  const textAlpha=clamp(Math.log(scale)/Math.log(2)+1-config.textFadeMultiplier,0,1);if(textAlpha>.002){ctx.font='12px Inter,"Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';for(const n of nodes){if(n._global||!visibleNode(n))continue;ctx.globalAlpha=(n===hover?1:textAlpha)*n._fade;ctx.fillStyle='#dcddde';ctx.fillText((n.name||n.id).slice(0,42),screenX(n),screenY(n)+screenRadius(n)+4)}}ctx.globalAlpha=1;requestAnimationFrame(draw)
+}
+function resize(){const ow=width,oh=height;width=innerWidth;height=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';panX+=(width-ow)/2;panY+=(height-oh)/2}
+function fit(){if(!nodes.length)return;updateRenderPositions();let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const n of nodes){if(!visibleNode(n))continue;x0=Math.min(x0,n.rx);y0=Math.min(y0,n.ry);x1=Math.max(x1,n.rx);y1=Math.max(y1,n.ry)}if(!Number.isFinite(x0))return;targetScale=scale=clamp(Math.min((width-90)/Math.max(1,x1-x0),(height-90)/Math.max(1,y1-y0)),1/128,8);panX=width/2-(x0+x1)/2*scale;panY=height/2-(y0+y1)/2*scale}
+function pick(x,y){let best=null,bd=144;for(const n of nodes){if(!visibleNode(n))continue;const dx=screenX(n)-x,dy=screenY(n)-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=n}}return best}
+canvas.addEventListener('wheel',e=>{e.preventDefault();let delta=e.deltaY;if(e.deltaMode===1)delta*=40;else if(e.deltaMode===2)delta*=800;const old=targetScale;targetScale=clamp(targetScale*Math.pow(1.5,-delta/120),1/128,8);if(targetScale>old){const wx=(e.clientX-panX)/scale,wy=(e.clientY-panY)/scale;panX=e.clientX-wx*targetScale;panY=e.clientY-wy*targetScale}},{passive:false});
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);dragging=pick(e.clientX,e.clientY);lastPointer=[e.clientX,e.clientY];if(dragging)worker?.postMessage({alpha:.3,alphaTarget:.3,run:true,forceNode:{id:dragging.id,x:dragging.x,y:dragging.y}});else{panning=true;canvas.classList.add('dragging')}});
+canvas.addEventListener('pointermove',e=>{if(dragging){worker?.postMessage({alpha:.3,alphaTarget:.3,run:true,forceNode:{id:dragging.id,x:(e.clientX-panX)/scale,y:(e.clientY-panY)/scale}});return}if(panning){panX+=e.clientX-lastPointer[0];panY+=e.clientY-lastPointer[1];lastPointer=[e.clientX,e.clientY];return}hover=pick(e.clientX,e.clientY);if(hover){tip.style.display='block';tip.style.left=Math.min(e.clientX+14,width-320)+'px';tip.style.top=Math.min(e.clientY+14,height-60)+'px';tip.innerHTML='<b>'+escapeHtml(hover.name||hover.id)+'</b><span>'+escapeHtml(hover.type)+' · '+hover.weight+' conexiones</span>'}else tip.style.display='none'});
+function release(){if(dragging)worker?.postMessage({alphaTarget:0,forceNode:{id:dragging.id,x:null,y:null}});dragging=null;panning=false;lastPointer=null;canvas.classList.remove('dragging')}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('pointerleave',()=>{if(!panning&&!dragging){hover=null;tip.style.display='none'}});
+function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showPanel(show){panel.classList.toggle('closed',!show);panel.setAttribute('aria-hidden',String(!show));openPanel.hidden=show;openPanel.setAttribute('aria-expanded',String(show))}
+function showAgentMenu(show){agentMenu.classList.toggle('closed',!show);agentButton.setAttribute('aria-expanded',String(show));if(show)agentMenu.querySelector('[aria-selected=true]')?.focus()}
+function syncAgentUI(){agentLabel.textContent=AGENT_LABELS[currentAgent];for(const option of agentMenu.querySelectorAll('[data-agent]'))option.setAttribute('aria-selected',String(option.dataset.agent===currentAgent))}
+async function loadAgent(agent,fitAfter=false){
+  if(!AGENT_LABELS[agent])return;const run=++graphLoadRun;currentAgent=agent;syncAgentUI();showAgentMenu(false);try{localStorage.setItem('cortexGraphAgent',agent)}catch{}
+  if(progressionRaf)cancelAnimationFrame(progressionRaf);progressionRaf=0;progressionRun++;progressionAppliedCount=-1;progressionVisibleNodes=null;progressionVisibleLinks=null;document.getElementById('animateGraph').classList.remove('is-animating');worker?.terminate();worker=null;firstFrame=true;fitOnFirstFrame=fitAfter;hover=null;tip.style.display='none';loading.style.display='flex';loading.textContent='Cargando grafo de '+AGENT_LABELS[agent]+'…';document.getElementById('stats').textContent='';
+  try{const response=await fetch('/api/graph?project=ALL&agent='+encodeURIComponent(agent));if(!response.ok)throw new Error('HTTP '+response.status);const raw=await response.json();if(run!==graphLoadRun)return;prepare(raw);document.getElementById('stats').textContent=nodes.length+' nodos · '+links.length+' aristas';const counts=new Map(GROUPS.map(g=>[g.id,0]));for(const n of nodes)counts.set(n.group,(counts.get(n.group)||0)+1);renderGroupControls(counts);seedAndStart()}catch(error){if(run===graphLoadRun)loading.textContent='No se pudo cargar el grafo de '+AGENT_LABELS[agent]+': '+error.message}
+}
+openPanel.onclick=()=>showPanel(true);document.getElementById('closePanel').onclick=()=>showPanel(false);document.getElementById('fit').onclick=fit;document.getElementById('fitTop').onclick=fit;document.getElementById('search').oninput=e=>{query=e.target.value.trim().toLocaleLowerCase()};
+document.getElementById('ringMode').onchange=e=>{ringMode=e.target.checked;fit()};
+agentButton.onclick=()=>showAgentMenu(agentMenu.classList.contains('closed'));agentMenu.querySelectorAll('[data-agent]').forEach(option=>{option.onclick=()=>{if(option.dataset.agent!==currentAgent)loadAgent(option.dataset.agent,true);else showAgentMenu(false)};option.onkeydown=e=>{const options=[...agentMenu.querySelectorAll('[data-agent]')],index=options.indexOf(option);if(e.key==='ArrowDown'){e.preventDefault();options[(index+1)%options.length].focus()}if(e.key==='ArrowUp'){e.preventDefault();options[(index-1+options.length)%options.length].focus()}if(e.key==='Escape'){showAgentMenu(false);agentButton.focus()}}});addEventListener('pointerdown',e=>{if(!agentPicker.contains(e.target))showAgentMenu(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'){showPanel(false);showAgentMenu(false);document.activeElement?.blur()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();showPanel(true);document.getElementById('search').focus()}if(!/input/i.test(e.target.tagName)&&(e.key==='f'||e.key==='F'||e.key==='0'))fit()});addEventListener('resize',resize);addEventListener('beforeunload',()=>{if(progressionRaf)cancelAnimationFrame(progressionRaf);worker?.terminate()});
+function slider(id,key,format,after){const input=document.getElementById(id),output=document.getElementById(id+'Out');input.value=config[key];output.value=format(config[key]);input.oninput=()=>{config[key]=+input.value;output.value=format(config[key]);after()}}
+slider('nodeSize','nodeSizeMultiplier',v=>v.toFixed(3),()=>{});slider('lineSize','lineSizeMultiplier',v=>v.toFixed(3),()=>{});slider('textFade','textFadeMultiplier',v=>v.toFixed(2),()=>{});slider('center','centerStrength',v=>v.toFixed(3),updateForces);slider('repel','repelStrength',v=>v.toFixed(3),updateForces);slider('link','linkStrength',v=>v.toFixed(3),updateForces);slider('distance','linkDistance',v=>String(Math.round(v)),updateForces);
+function loadGroupPrefs(){try{const saved=JSON.parse(localStorage.getItem('cortexGraphGroups')||'{}');for(const g of GROUPS){if(/^#[0-9a-f]{6}$/i.test(saved[g.id]?.color||''))g.color=saved[g.id].color;if(Number.isFinite(+saved[g.id]?.size))g.size=clamp(+saved[g.id].size,.35,2.5)}}catch{}}
+function saveGroupPrefs(){try{localStorage.setItem('cortexGraphGroups',JSON.stringify(Object.fromEntries(GROUPS.map(g=>[g.id,{color:g.color,size:g.size}]))))}catch{}}
+function renderGroupControls(counts){const host=document.getElementById('colors');host.innerHTML=GROUPS.map(g=>'<div class="color-row"><input type="color" value="'+g.color+'" data-color="'+g.id+'" aria-label="Color de '+escapeHtml(g.label)+'" title="Color de '+escapeHtml(g.label)+'"><span class="group-label" title="'+escapeHtml(g.label)+'">'+escapeHtml(g.label)+'</span><input type="range" min="0.35" max="2.5" step="0.05" value="'+g.size+'" data-size="'+g.id+'" aria-label="Tamaño de '+escapeHtml(g.label)+'" title="Tamaño de '+escapeHtml(g.label)+': '+g.size.toFixed(2)+'×"><span class="count">'+counts.get(g.id)+'</span></div>').join('');host.querySelectorAll('[data-color]').forEach(input=>input.oninput=()=>{const g=groupById.get(input.dataset.color);g.color=input.value;saveGroupPrefs()});host.querySelectorAll('[data-size]').forEach(input=>input.oninput=()=>{const g=groupById.get(input.dataset.size);g.size=+input.value;input.title='Tamaño de '+g.label+': '+g.size.toFixed(2)+'×';saveGroupPrefs()})}
+async function start(){resize();loadGroupPrefs();syncAgentUI();requestAnimationFrame(draw);await loadAgent(currentAgent,false)}
+start();
+})();
+</script>
+</body>
+</html>

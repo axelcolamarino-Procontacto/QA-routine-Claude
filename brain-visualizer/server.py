@@ -6,11 +6,12 @@ Toda la lógica de tipos, failure_rate, conexiones módulo→bug vive acá.
 Correr: python server.py  →  http://localhost:8001
 """
 
+import json as _json_mod
 import os
 import re
 import unicodedata
 from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
 
@@ -32,7 +33,13 @@ if not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
     else:
         print("[cortex] WARN: sin GOOGLE_APPLICATION_CREDENTIALS y sin sa.json — BQ usará el ADC global")
 
-app = FastAPI(title="QA Agent Brain Visualizer")
+app = FastAPI(title="Cortex")
+
+
+@app.on_event("startup")
+def _calentar_cortex3():
+    import cortex3
+    cortex3.warm()
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,6 +50,40 @@ app.add_middleware(
 
 PROJECT_ID = "procontacto-claude"
 DATASET    = "qa_agent"
+
+# ── Hub de conocimiento centralizado (migración 2026-08-14) ───────────────────
+# Las tablas COMPARTIDAS entre los 5 agentes viven ahora en `procontacto-agents-knowledge.knowledge`.
+# Las tablas PROPIAS del QA (run_costs, test_cases, executions, bugs...) siguen en procontacto-claude.qa_agent.
+# Allowlist de migradas que usa este server: agent_knowledge_graph, agent_skills, config_canales,
+# agent_conversations. NUNCA hacer un replace del prefijo a ciegas.
+HUB_PROJECT = os.environ.get("KNOWLEDGE_PROJECT", "procontacto-agents-knowledge")
+HUB_DATASET = os.environ.get("KNOWLEDGE_DATASET", "knowledge")
+HUB         = f"{HUB_PROJECT}.{HUB_DATASET}"
+IMPLEMENTER_PROJECT = "procontacto-agents-implementer"
+IMPLEMENTER_DATASET = "impl_agent"
+IMPLEMENTER_HUB = f"{IMPLEMENTER_PROJECT}.{IMPLEMENTER_DATASET}"
+IMPLEMENTER_SA_PATH = Path(os.environ.get(
+    "IMPLEMENTER_GOOGLE_APPLICATION_CREDENTIALS",
+    r"A:\Agente autonomo Implementer\impl-adk\sa.json",
+))
+GRAPH_SOURCES = {
+    "qa": {
+        "label": "QA",
+        "project": PROJECT_ID,
+        "kg": f"{HUB}.agent_knowledge_graph",
+        "skills": f"{HUB}.agent_skills",
+        "config": f"{HUB}.config_canales",
+        "credentials": None,
+    },
+    "implementer": {
+        "label": "Implementer",
+        "project": IMPLEMENTER_PROJECT,
+        "kg": f"{IMPLEMENTER_HUB}.agent_knowledge_graph",
+        "skills": f"{IMPLEMENTER_HUB}.agent_skills",
+        "config": None,
+        "credentials": IMPLEMENTER_SA_PATH,
+    },
+}
 # Export de facturación REAL de GCP (fuente de verdad; distinto de qa_agent.run_costs que es estimación in-app).
 # Vive en procontacto-bi. El SA qa-agent NO tiene acceso ahí, pero el USUARIO (axel.colamarino) SÍ -> el billing
 # se consulta con el ADC de USUARIO (gcloud application-default), no con el SA. Ver _billing_client().
@@ -318,6 +359,7 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
 
     def upsert_node(node_id: str, node_type: str, is_new: bool = False, **extra):
         label = extra.pop("label", node_id)
+        first_seen = extra.pop("first_seen", None)
         if node_id not in nodes:
             # Truncar labels largos (bugs tienen summaries de 120 chars)
             display = (label[:35] + "…") if len(label) > 38 else label
@@ -330,6 +372,7 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
                 "type":    node_type,
                 "val":     base_val,
                 "is_new":  is_new,
+                "first_seen": first_seen,
                 **extra
             }
         else:
@@ -347,6 +390,8 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
                 nd["val"] += 1  # solo aumentar val para nodos genéricos
             if is_new:
                 nd["is_new"] = True
+            if first_seen and (not nd.get("first_seen") or first_seen < nd["first_seen"]):
+                nd["first_seen"] = first_seen
 
     # ── Paso 3: procesar triples ─────────────────────────────────────────────
 
@@ -362,6 +407,7 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
         obj      = row["object"]
         project  = row.get("project") or "GLOBAL"
         is_new   = bool(row.get("is_new", False))
+        first_seen = row.get("first_seen")
         conf     = float(row.get("confidence_score") or 1.0)
 
         subj_type = infer_node_type(subject, bug_ids, module_names)
@@ -406,9 +452,9 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
                 bug_link_targets.add(k)
                 # 'entity' = submódulo/nodo existente -> NO forzarle tipo module (prio generic no pisa)
                 a_type = "module" if anchor_kind == "module" else ("generic" if module else "project")
-                upsert_node(anchor_id, a_type, False, label=anchor, project=project)
-                upsert_node(bug_id, "bug", is_new, label=obj, project=project)
-                links.append({"source": anchor_id, "target": bug_id, "relation": "has_open_bug", "value": conf})
+                upsert_node(anchor_id, a_type, False, label=anchor, project=project, first_seen=first_seen)
+                upsert_node(bug_id, "bug", is_new, label=obj, project=project, first_seen=first_seen)
+                links.append({"source": anchor_id, "target": bug_id, "relation": "has_open_bug", "value": conf, "first_seen": first_seen})
             continue
 
         # Estructura del cerebro: proyecto→módulo y módulo→submódulo
@@ -416,16 +462,16 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
             if not _cm_valido(row):
                 continue   # proyecto stray (TQ/TEST) o backfill en proyecto con backbone real -> no renderizar
             oid = _nid(obj, subject)   # el dueño del módulo es el subject (el proyecto)
-            upsert_node(subject, subj_type, is_new, label=subject, project=project)
-            upsert_node(oid,     obj_type,  is_new, label=obj, project=project)
-            links.append({"source": subject, "target": oid, "relation": relation, "value": conf})
+            upsert_node(subject, subj_type, is_new, label=subject, project=project, first_seen=first_seen)
+            upsert_node(oid,     obj_type,  is_new, label=obj, project=project, first_seen=first_seen)
+            links.append({"source": subject, "target": oid, "relation": relation, "value": conf, "first_seen": first_seen})
             struct_targets.add(oid)
         elif relation == "has_submodule":
             sid = _nid(subject, project)   # todo queda dentro del proyecto de la fila
             oid = _nid(obj, project)
-            upsert_node(sid, subj_type, is_new, label=subject, project=project)
-            upsert_node(oid, obj_type,  is_new, label=obj, project=project)
-            links.append({"source": sid, "target": oid, "relation": relation, "value": conf})
+            upsert_node(sid, subj_type, is_new, label=subject, project=project, first_seen=first_seen)
+            upsert_node(oid, obj_type,  is_new, label=obj, project=project, first_seen=first_seen)
+            links.append({"source": sid, "target": oid, "relation": relation, "value": conf, "first_seen": first_seen})
             struct_targets.add(oid)
             sub_sources.setdefault(sid, project)
         # Resto de relaciones (failure_rate, tested_in_module, has_label, failed_because,
@@ -447,24 +493,25 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
         skill_id = f"skill:{row['skill_id']}"
         project  = row.get("project") or "GLOBAL"
         is_new   = bool(row.get("is_new", False))
+        first_seen = row.get("first_seen")
         title    = row["title"]
         keywords = row.get("keywords") or ""
         sr       = float(row.get("success_rate") or 1.0)
-        upsert_node(skill_id, "skill", is_new, label=title, project=project,
+        upsert_node(skill_id, "skill", is_new, label=title, project=project, first_seen=first_seen,
                     success_rate=sr, use_count=int(row.get("use_count") or 0))
 
         # Conectar la skill a su(s) ancla(s), sin crear nodos keyword sueltos:
         mod = guess_module(title + " " + keywords, canonical_modules)
         if mod:
             links.append({"source": skill_id, "target": _nid(mod, module_project.get(mod, project)),
-                          "relation": "covers", "value": sr})
+                          "relation": "covers", "value": sr, "first_seen": first_seen})
         elif project != "GLOBAL" and project in project_keys:
-            links.append({"source": skill_id, "target": project, "relation": "covers", "value": sr})
+            links.append({"source": skill_id, "target": project, "relation": "covers", "value": sr, "first_seen": first_seen})
         else:
             # Skill GLOBAL sin módulo -> conectada a CADA proyecto = la "estrella" radial de skills compartidas
             # (es lo que el usuario quiere ver). Con R1 amplio + alpha baja queda como estrella, no telaraña.
             for p in project_keys:
-                links.append({"source": skill_id, "target": p, "relation": "covers", "value": sr})
+                links.append({"source": skill_id, "target": p, "relation": "covers", "value": sr, "first_seen": first_seen})
 
     # ── Paso 4.5: render del CONOCIMIENTO LIBRE de proyectos SIN backbone de módulos ──
     # Algunos proyectos (ej PDDARTEL) aprendieron MUCHO pero en relaciones libres
@@ -550,30 +597,87 @@ def build_graph(kg_rows: list, skill_rows: list, known_projects: set = None, fre
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return Path(__file__).parent.joinpath("cortex-standalone.html").read_text(encoding="utf-8")
+    """Vista de tres niveles: constelación, cerebro de cada agente y trabajo por historia."""
+    return Path(__file__).parent.joinpath("cortex3.html").read_text(encoding="utf-8")
+
+
+@app.get("/grafo", response_class=HTMLResponse)
+def grafo_clasico():
+    return Path(__file__).parent.joinpath("estilos.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/cortex3")
+def api_cortex3():
+    import cortex3
+    try:
+        body = _json_mod.dumps(cortex3.get(), ensure_ascii=False, default=str)
+    except Exception as e:
+        return JSONResponse({"error": str(e)[:300]}, status_code=502)
+    return HTMLResponse(body, media_type="application/json")
 
 
 @app.get("/cerebro", response_class=HTMLResponse)
 def cerebro():
-    # Vista "Cerebro" (estilo red neuronal en capas) — APARTE del 2D/Costos, mismo /api/graph.
-    return Path(__file__).parent.joinpath("cerebro.html").read_text(encoding="utf-8")
+    return Path(__file__).parent.joinpath("estilos.html").read_text(encoding="utf-8")
+
+
+@app.get("/estilos", response_class=HTMLResponse)
+def estilos():
+    """Vista gráfica interactiva de Cortex."""
+    return Path(__file__).parent.joinpath("estilos.html").read_text(encoding="utf-8")
+
+
+@app.get("/cortex-sim.js", response_class=FileResponse)
+def cortex_sim():
+    """Worker de simulación física de Cortex."""
+    return Path(__file__).parent.joinpath("cortex-sim.js")
+
+
+@app.get("/cortex-data.json")
+def cortex_data_snapshot():
+    """Snapshot estático del grafo. El front lo usa SOLO como fallback si /api/graph falla
+    (BQ caído o sin permisos). Sin este route el fallback daba 404 y la página caía a DEMO."""
+    f = Path(__file__).parent.joinpath("cortex-data.json")
+    if not f.exists():
+        return JSONResponse({"error": "sin snapshot"}, status_code=404)
+    return JSONResponse(content=_json_mod.loads(f.read_text(encoding="utf-8-sig")))
+
+
+# Cache corta en memoria para /api/graph: la query a BQ tarda ~10 s en frio y la pagina queda
+# en blanco todo ese tiempo. Con TTL de 60 s sigue siendo tiempo real a efectos practicos
+# (el learner escribe cada varios minutos) y las recargas son instantaneas.
+_GRAPH_CACHE = {}
+_GRAPH_TTL_S = 60
 
 
 @app.get("/api/graph")
-def get_graph(project: str = Query("ALL")):
+def get_graph(project: str = Query("ALL"), agent: str = Query("qa")):
+    import time as _time
+    agent = agent.strip().lower()
+    source = GRAPH_SOURCES.get(agent)
+    if source is None:
+        return JSONResponse(status_code=400, content={
+            "error": "Agente no disponible", "available_agents": list(GRAPH_SOURCES)
+        })
+    cache_key = (agent, project)
+    _hit = _GRAPH_CACHE.get(cache_key)
+    if _hit and (_time.time() - _hit[0]) < _GRAPH_TTL_S:
+        return _hit[1]
     proj_filter = "" if project == "ALL" else "AND project = @project"
 
     kg_query = f"""
         SELECT subject, relation, object, confidence_score, project, source_issue_key,
+               FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%E3SZ', created_at) AS first_seen,
                TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), created_at, HOUR) < 24 AS is_new
-        FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`
+        FROM `{source['kg']}`
         WHERE 1=1 {proj_filter}
         LIMIT 5000
     """
     skills_query = f"""
         SELECT skill_id, title, keywords, success_rate, use_count, project,
+               FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%E3SZ', created_at) AS first_seen,
                TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), created_at, HOUR) < 24 AS is_new
-        FROM `{PROJECT_ID}.{DATASET}.agent_skills`
+        FROM `{source['skills']}`
         WHERE active = true {proj_filter}
         LIMIT 500
     """
@@ -581,7 +685,15 @@ def get_graph(project: str = Query("ALL")):
     try:
         from google.cloud import bigquery
         from google.cloud.bigquery import QueryJobConfig, ScalarQueryParameter
-        client = bigquery.Client(project=PROJECT_ID)
+        credentials_path = source.get("credentials")
+        if credentials_path and Path(credentials_path).exists():
+            from google.oauth2 import service_account
+            credentials = service_account.Credentials.from_service_account_file(
+                str(credentials_path), scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
+            client = bigquery.Client(project=source["project"], credentials=credentials)
+        else:
+            client = bigquery.Client(project=source["project"])
 
         def run(query):
             cfg = None
@@ -593,28 +705,30 @@ def get_graph(project: str = Query("ALL")):
 
         kg_rows    = run(kg_query)
         skill_rows = run(skills_query)
-        # Proyectos conocidos (config_canales) -> el grafo los reconoce como proyectos, ancla sus
-        # triples sueltos al nodo proyecto, y cuelga las skills GLOBAL de TODOS ellos.
         global KNOWN_PROJECTS
-        try:
-            known_projects = {r["project"] for r in client.query(
-                f"SELECT DISTINCT project FROM `{PROJECT_ID}.{DATASET}.config_canales` "
-                f"WHERE project IS NOT NULL").result() if r["project"]}
-        except Exception:
-            known_projects = set()
+        project_rows = []
+        if source.get("config"):
+            try:
+                project_rows = [dict(r) for r in client.query(
+                    f"SELECT project, ANY_VALUE(project_name) AS pname FROM `{source['config']}` "
+                    f"WHERE project IS NOT NULL GROUP BY project"
+                ).result()]
+            except Exception:
+                project_rows = []
+        else:
+            known_from_data = {
+                r.get("project") for r in (kg_rows + skill_rows) if r.get("project")
+            }
+            project_rows = [{"project": p, "pname": None} for p in sorted(known_from_data)]
+        known_projects = {r["project"] for r in project_rows if r.get("project")}
         KNOWN_PROJECTS = {_normalize(p) for p in known_projects}
         graph      = build_graph(kg_rows, skill_rows, known_projects, freeform=(project != "ALL"))   # panorama limpio (estrella); detalle al filtrar
 
-        # Sembrar TODOS los proyectos conocidos desde config_canales (para que aparezcan aunque
-        # todavía no tengan conocimiento aprendido en el KG — ej proyectos recién onboardeados).
         if project == "ALL":
             try:
                 existing = {n["id"] for n in graph["nodes"]}
                 seeded = 0
-                for r in client.query(
-                    f"SELECT project, ANY_VALUE(project_name) AS pname FROM `{PROJECT_ID}.{DATASET}.config_canales` "
-                    f"WHERE project IS NOT NULL GROUP BY project"
-                ).result():
+                for r in project_rows:
                     p = r["project"]; pname = r["pname"]
                     if p and p not in existing:
                         label = f"{p} · {pname}" if (pname and pname != p) else p   # ej "IMPSLJ · SALJAMEX"
@@ -626,15 +740,18 @@ def get_graph(project: str = Query("ALL")):
                 pass
 
         graph["meta"] = {
+            "agent": agent, "agent_label": source["label"],
             "project": project, "kg_rows": len(kg_rows),
             "skill_rows": len(skill_rows), "demo": False
         }
+        _GRAPH_CACHE[cache_key] = (__import__("time").time(), graph)
         return graph
 
     except Exception as e:
         return JSONResponse(status_code=200, content={
             "nodes": _demo_nodes(), "links": _demo_links(),
-            "meta": {"project": project, "demo": True, "error": str(e)},
+            "meta": {"agent": agent, "agent_label": source["label"],
+                     "project": project, "demo": True, "error": str(e)},
         })
 
 
@@ -645,11 +762,11 @@ def get_stats():
         client = bigquery.Client(project=PROJECT_ID)
         row = list(client.query(f"""
             SELECT
-              (SELECT COUNT(*) FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`) AS total_triples,
-              (SELECT COUNT(DISTINCT subject) FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`) AS total_entities,
-              (SELECT COUNT(*) FROM `{PROJECT_ID}.{DATASET}.agent_skills` WHERE active = true) AS total_skills,
-              (SELECT COUNT(DISTINCT project) FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`) AS total_projects,
-              (SELECT COUNT(*) FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`
+              (SELECT COUNT(*) FROM `{HUB}.agent_knowledge_graph`) AS total_triples,
+              (SELECT COUNT(DISTINCT subject) FROM `{HUB}.agent_knowledge_graph`) AS total_entities,
+              (SELECT COUNT(*) FROM `{HUB}.agent_skills` WHERE active = true) AS total_skills,
+              (SELECT COUNT(DISTINCT project) FROM `{HUB}.agent_knowledge_graph`) AS total_projects,
+              (SELECT COUNT(*) FROM `{HUB}.agent_knowledge_graph`
                WHERE TIMESTAMP_DIFF(CURRENT_TIMESTAMP(), created_at, HOUR) < 24) AS new_today
         """).result())[0]
         return dict(row)
@@ -665,7 +782,7 @@ def get_projects():
         client = bigquery.Client(project=PROJECT_ID)
         rows = client.query(f"""
             SELECT DISTINCT project
-            FROM `{PROJECT_ID}.{DATASET}.agent_knowledge_graph`
+            FROM `{HUB}.agent_knowledge_graph`
             WHERE project IS NOT NULL AND project != 'GLOBAL'
             ORDER BY project
         """).result()
@@ -827,49 +944,82 @@ def get_gcp_billing(month: str = Query("current")):
                 "months": [], "selected_month": None, "error": msg}
 
 
-@app.get("/api/deepseek-balance")
-def deepseek_balance():
-    """Saldo restante de la cuenta DeepSeek (API GET /user/balance). El key se lee de
-    Secret Manager (DEEPSEEK_API_KEY) con las credenciales de gcloud locales."""
+# SA keys por proyecto (SOLO local): para leer el secret DEEPSEEK_API_KEY de proyectos donde la SA del QA no
+# llega (cross-project). Cada SA sí tiene secretAccessor en SU propio proyecto. Si el archivo no existe, se ignora.
+_PROJECT_SA_KEYS = {
+    # OJO: la key del Impl vive en "A:\Agente autonomo Implementer", NO en "...Admin"
+    # (esa ruta no existe: el panel Agentes quedaba sin datos del Implementer en silencio).
+    "procontacto-agents-implementer": str(Path(r"A:\Agente autonomo Implementer\impl-adk\sa.json")),
+    "procontacto-agents-deployment":  str(Path(r"A:\Agente autonomo Deploy\sa.json")),
+}
+
+def _deepseek_key(project):
+    """Lee DEEPSEEK_API_KEY del Secret Manager del PROYECTO dado (SA-key propia -> env -> lib -> REST -> gcloud CLI).
+    Nunca devuelve la key a logs/cliente; solo se usa in-process para consultar el balance."""
+    import os, subprocess, shutil, base64, json as _json, urllib.request
+    key = ""
+    # 0) SA key propia del proyecto (cross-project): mint token de esa SA y accede al secret por REST.
+    sa_path = _PROJECT_SA_KEYS.get(project)
+    if sa_path and os.path.exists(sa_path):
+        try:
+            from google.oauth2 import service_account
+            import google.auth.transport.requests
+            creds = service_account.Credentials.from_service_account_file(
+                sa_path, scopes=["https://www.googleapis.com/auth/cloud-platform"])
+            creds.refresh(google.auth.transport.requests.Request())
+            r = urllib.request.Request(
+                f"https://secretmanager.googleapis.com/v1/projects/{project}/secrets/DEEPSEEK_API_KEY/versions/latest:access",
+                headers={"Authorization": f"Bearer {creds.token}"})
+            with urllib.request.urlopen(r, timeout=15) as resp:
+                key = base64.b64decode(_json.loads(resp.read())["payload"]["data"]).decode().strip()
+        except Exception:
+            pass
+    # Para el proyecto propio (procontacto-claude) el env puede tener la key; para otros NO usar el env.
+    if not key:
+        key = os.environ.get("DEEPSEEK_API_KEY", "").strip() if project == PROJECT_ID else ""
+    if not key:
+        try:  # 1) lib secretmanager (usa ADC = SA local; puede no tener acceso cross-project)
+            from google.cloud import secretmanager
+            sm = secretmanager.SecretManagerServiceClient()
+            key = sm.access_secret_version(
+                name=f"projects/{project}/secrets/DEEPSEEK_API_KEY/versions/latest").payload.data.decode().strip()
+        except Exception:
+            pass
+    if not key:
+        try:  # 2) REST de Secret Manager con el token del ADC
+            import google.auth, google.auth.transport.requests
+            creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+            creds.refresh(google.auth.transport.requests.Request())
+            r = urllib.request.Request(
+                f"https://secretmanager.googleapis.com/v1/projects/{project}/secrets/DEEPSEEK_API_KEY/versions/latest:access",
+                headers={"Authorization": f"Bearer {creds.token}"})
+            with urllib.request.urlopen(r, timeout=15) as resp:
+                key = base64.b64decode(_json.loads(resp.read())["payload"]["data"]).decode().strip()
+        except Exception:
+            pass
+    if not key:
+        try:  # 3) fallback gcloud CLI (cuenta local de gcloud; sirve cross-project si el usuario tiene acceso)
+            gc = shutil.which("gcloud") or "gcloud"
+            key = subprocess.run(
+                f'"{gc}" secrets versions access latest --secret DEEPSEEK_API_KEY --project {project}',
+                capture_output=True, text=True, timeout=25, shell=True).stdout.strip()
+        except Exception:
+            pass
+    return key
+
+
+def _deepseek_balance_for(project):
+    """Balance DeepSeek de la cuenta cuya key vive en Secret Manager de `project`. {ok, total/granted/topped, is_available}."""
+    import urllib.request, json as _json
     try:
-        import urllib.request, json, os, subprocess, shutil
-        # key: env -> Secret Manager (si está la lib) -> gcloud CLI (fallback sin dep)
-        key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+        key = _deepseek_key(project)
         if not key:
-            try:  # 1) lib secretmanager (si está instalada)
-                from google.cloud import secretmanager
-                sm = secretmanager.SecretManagerServiceClient()
-                key = sm.access_secret_version(
-                    name=f"projects/{PROJECT_ID}/secrets/DEEPSEEK_API_KEY/versions/latest").payload.data.decode().strip()
-            except Exception:
-                pass
-        if not key:
-            try:  # 2) REST de Secret Manager con el token del SA (google-cloud-secret-manager no está en system python)
-                import google.auth, google.auth.transport.requests, base64
-                creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-                creds.refresh(google.auth.transport.requests.Request())
-                r = urllib.request.Request(
-                    f"https://secretmanager.googleapis.com/v1/projects/{PROJECT_ID}/secrets/DEEPSEEK_API_KEY/versions/latest:access",
-                    headers={"Authorization": f"Bearer {creds.token}"})
-                with urllib.request.urlopen(r, timeout=15) as resp:
-                    key = base64.b64decode(json.loads(resp.read())["payload"]["data"]).decode().strip()
-            except Exception:
-                pass
-        if not key:
-            try:  # 3) fallback gcloud CLI (shell=True para ejecutar gcloud.CMD en Windows)
-                gc = shutil.which("gcloud") or "gcloud"
-                key = subprocess.run(
-                    f'"{gc}" secrets versions access latest --secret DEEPSEEK_API_KEY --project {PROJECT_ID}',
-                    capture_output=True, text=True, timeout=25, shell=True).stdout.strip()
-            except Exception:
-                pass
-        if not key:
-            return {"ok": False, "error": "no pude obtener DEEPSEEK_API_KEY (env/secretmanager/gcloud)"}
+            return {"ok": False, "error": f"no pude obtener DEEPSEEK_API_KEY en {project}"}
         req = urllib.request.Request(
             "https://api.deepseek.com/user/balance",
             headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read())
+            data = _json.loads(r.read())
         infos = data.get("balance_infos") or []
         usd = next((b for b in infos if (b.get("currency") or "").upper() == "USD"),
                    (infos[0] if infos else {}))
@@ -884,6 +1034,133 @@ def deepseek_balance():
                 "topped_up_balance": _f(usd.get("topped_up_balance", 0))}
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+@app.get("/api/deepseek-balance")
+def deepseek_balance():
+    """Saldo restante de la cuenta DeepSeek del QA (key en procontacto-claude)."""
+    return _deepseek_balance_for(PROJECT_ID)
+
+
+# Mapa agente -> proyecto GCP donde vive SU key DeepSeek. Deploy NO tiene key propia (usa la del QA/hub).
+_AGENTS = [
+    {"id": "qa",          "label": "QA",          "project": PROJECT_ID},
+    {"id": "implementer", "label": "Implementer", "project": "procontacto-agents-implementer"},
+    {"id": "deploy",      "label": "Deploy",      "project": "procontacto-agents-deployment"},   # key propia desde 2026-07-09
+]
+
+def _bq_client_for(project):
+    """Cliente BQ para `project`, usando la SA-key propia del proyecto si está mapeada (cross-project),
+    o el cliente default (SA del QA) para procontacto-claude."""
+    from google.cloud import bigquery
+    import os
+    sa_path = _PROJECT_SA_KEYS.get(project)
+    if sa_path and os.path.exists(sa_path):
+        from google.oauth2 import service_account
+        creds = service_account.Credentials.from_service_account_file(sa_path)
+        return bigquery.Client(project=project, credentials=creds)
+    return bigquery.Client(project=project)
+
+
+def _impl_costs():
+    """Ejecuciones del Implementer desde impl_agent.implementations (NO tiene costo $/tokens; sí resultados:
+    componentes creados/fallados/skipped, decisión, env). Devuelve {kpis, by_project, execs}."""
+    proj = "procontacto-agents-implementer"
+    tbl = f"`{proj}.impl_agent.implementations`"
+    c = _bq_client_for(proj)
+    by_project, execs = [], []
+    kpis = {"runs": 0, "created": 0, "failed": 0, "skipped": 0}
+    for r in c.query(f"""
+        SELECT COALESCE(project,'(sin proyecto)') AS project, COUNT(*) AS runs,
+               SUM(IFNULL(components_created,0)) AS created, SUM(IFNULL(components_failed,0)) AS failed,
+               SUM(IFNULL(components_skipped,0)) AS skipped, MAX(run_date) AS last_run
+        FROM {tbl} GROUP BY project ORDER BY runs DESC
+    """).result():
+        by_project.append({"project": r["project"], "runs": r["runs"], "created": r["created"] or 0,
+                           "failed": r["failed"] or 0, "skipped": r["skipped"] or 0,
+                           "last_run": str(r["last_run"]) if r["last_run"] else None})
+        kpis["runs"] += r["runs"]; kpis["created"] += r["created"] or 0
+        kpis["failed"] += r["failed"] or 0; kpis["skipped"] += r["skipped"] or 0
+    for r in c.query(f"""
+        SELECT issue_key, project, decision, env, dry_run_ok,
+               IFNULL(components_created,0) AS created, IFNULL(components_failed,0) AS failed,
+               IFNULL(components_skipped,0) AS skipped, run_date, root_cause
+        FROM {tbl} ORDER BY run_date DESC LIMIT 300
+    """).result():
+        execs.append({"issue": r["issue_key"], "project": r["project"], "decision": r["decision"],
+                      "env": r["env"], "dry_run_ok": r["dry_run_ok"], "created": r["created"],
+                      "failed": r["failed"], "skipped": r["skipped"],
+                      "run_date": str(r["run_date"]) if r["run_date"] else None, "root_cause": r["root_cause"]})
+    # Costo REAL del Implementer (impl_agent.run_costs, escrito por el runner desde 2026-07-09). Puede estar vacío
+    # para runs viejos (no hay backfill) -> deepseek_usd=0 hasta que corran runs nuevos.
+    kpis["deepseek_usd"] = 0.0; kpis["total_usd"] = 0.0; kpis["cost_runs"] = 0
+    try:
+        rc = f"`{proj}.impl_agent.run_costs`"
+        for r in c.query(f"SELECT COUNT(*) n, SUM(IFNULL(deepseek_usd,0)) ds, SUM(IFNULL(total_usd,0)) tot FROM {rc}").result():
+            kpis["cost_runs"] = r["n"] or 0
+            kpis["deepseek_usd"] = round(r["ds"] or 0, 4); kpis["total_usd"] = round(r["tot"] or 0, 4)
+    except Exception:
+        pass
+    return {"kpis": kpis, "by_project": by_project, "execs": execs}
+
+
+@app.get("/api/agents")
+def api_agents():
+    """Por cada agente (QA / Implementer / Deploy): saldo DeepSeek de SU key + sus sesiones (del hub
+    agent_conversations, keyed por issue) + KPIs/ejecuciones propias. QA: sus $ salen de /api/costs
+    (run_costs). Implementer: implementations (sin $, con componentes). Deploy: solo sesiones del hub."""
+    from google.cloud import bigquery
+    out = {a["id"]: {"label": a["label"], "balance": None, "note": None,
+                     "summary": {"sessions": 0, "msgs": 0, "issues": 0, "last_ts": None},
+                     "sessions": [], "kpis": None, "by_project": None, "execs": None} for a in _AGENTS}
+    # Ejecuciones del Implementer (su dataset, su SA). Si falla, queda None (el front muestra la nota).
+    try:
+        out["implementer"].update(_impl_costs())
+    except Exception as e:
+        out["implementer"]["exec_error"] = str(e)[:200]
+    # 1) balances DeepSeek (una sola lectura por key distinta; deploy reusa la del QA)
+    _bal_by_project = {}
+    for a in _AGENTS:
+        if a["project"] is None:
+            out[a["id"]]["balance"] = None
+            out[a["id"]]["note"] = "sin key propia — usa la de QA"
+            continue
+        if a["project"] not in _bal_by_project:
+            _bal_by_project[a["project"]] = _deepseek_balance_for(a["project"])
+        out[a["id"]]["balance"] = _bal_by_project[a["project"]]
+    # 2) sesiones por agente desde el hub compartido
+    try:
+        client = bigquery.Client(project=PROJECT_ID)
+        conv = f"`{HUB}.agent_conversations`"
+        for r in client.query(f"""
+            SELECT from_agent, COUNT(*) AS msgs, COUNT(DISTINCT session_id) AS sessions,
+                   COUNT(DISTINCT conversation_id) AS issues, MAX(ts) AS last_ts
+            FROM {conv} WHERE from_agent IS NOT NULL GROUP BY from_agent
+        """).result():
+            k = (r["from_agent"] or "").lower()
+            if k in out:
+                out[k]["summary"] = {"sessions": r["sessions"], "msgs": r["msgs"],
+                                     "issues": r["issues"], "last_ts": str(r["last_ts"]) if r["last_ts"] else None}
+        # detalle: últimas sesiones (issue + interacciones + tipos + última actividad)
+        for r in client.query(f"""
+            SELECT from_agent, conversation_id AS issue, session_id,
+                   COUNT(*) AS interactions,
+                   STRING_AGG(DISTINCT kind ORDER BY kind) AS kinds,
+                   MIN(ts) AS started, MAX(ts) AS last_ts
+            FROM {conv} WHERE from_agent IS NOT NULL
+            GROUP BY from_agent, conversation_id, session_id
+            ORDER BY last_ts DESC LIMIT 120
+        """).result():
+            k = (r["from_agent"] or "").lower()
+            if k in out and len(out[k]["sessions"]) < 40:
+                out[k]["sessions"].append({
+                    "issue": r["issue"], "session_id": r["session_id"],
+                    "interactions": r["interactions"], "kinds": r["kinds"],
+                    "started": str(r["started"]) if r["started"] else None,
+                    "last_ts": str(r["last_ts"]) if r["last_ts"] else None})
+    except Exception as e:
+        return {"ok": False, "error": str(e), "agents": out}
+    return {"ok": True, "agents": out}
 
 
 # ── Demo data ─────────────────────────────────────────────────────────────────
