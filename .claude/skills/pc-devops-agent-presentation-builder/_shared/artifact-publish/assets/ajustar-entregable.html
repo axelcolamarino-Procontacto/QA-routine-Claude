@@ -1,0 +1,66 @@
+<!-- AJUSTAR — lo dispara el botón "Ajustar" del widget de cierre.
+     Pregunta QUÉ ajustar, con opciones del tipo de entregable, no genéricas.
+     Las tarjetas de abajo son las de un DECK. Cada skill productor adapta el set a su
+     entregable (un SOW no tiene "un slide"; tiene "una historia", "una exclusión").
+     Lo que NO cambia:
+       - las opciones que tocan Salesforce van marcadas: corregirlas sólo en el HTML deja
+         el entregable diciendo una cosa y el CRM otra;
+       - siempre hay una salida de texto libre al final;
+       - el ajuste sube versión sobre la MISMA URL (publicar_version), nunca un artefacto nuevo.
+     Slots: {{VERSION_NUEVA}} (ej. "v4") -->
+<h2 class="sr-only">Elegir qué ajustar del entregable antes de publicar una versión nueva</h2>
+<div style="padding:0.5rem 0; font-family:var(--font-sans); display:flex; flex-direction:column; gap:14px;">
+
+  <div>
+    <div style="font-size:16px; font-weight:500; color:var(--text-primary);">¿Qué quieres ajustar?</div>
+    <div style="font-size:13px; color:var(--text-muted); margin-top:3px;">Se corrige sobre el mismo artefacto y sube a {{VERSION_NUEVA}} en la misma URL. Quien ya tenga el link ve lo nuevo.</div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+
+    <button type="button" onclick="sendPrompt('Quiero cambiar el contenido de un slide puntual — dime cuál y qué cambio.')"
+      style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-file-text" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Un slide puntual</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Un texto, un dato, un título que no cierra.</span>
+    </button>
+
+    <button type="button" onclick="sendPrompt('Quiero cambiar el orden o la estructura: agregar, sacar o mover slides.')"
+      style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-arrows-sort" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">El orden o la estructura</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Agregar, sacar o mover slides.</span>
+    </button>
+
+    <button type="button" onclick="sendPrompt('Quiero cambiar el nivel de detalle del deck: pasarlo a más denso para leer, o más aireado para presentar en vivo.')"
+      style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-adjustments" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">El nivel de detalle</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Para leer solo, o para presentar en vivo.</span>
+    </button>
+
+    <button type="button" onclick="sendPrompt('Quiero corregir los números: precios, horas o plazos del entregable.')"
+      style="cursor:pointer; text-align:left; border:1px solid var(--border-warning); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-warning); color:var(--text-warning);">Toca Salesforce</span>
+      <i class="ti ti-currency-dollar" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Los números</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Precios, horas o plazos. Se corrigen en la Quote, no sólo en el deck.</span>
+    </button>
+
+    <button type="button" onclick="sendPrompt('Quiero cambiar el alcance de lo que promete el entregable.')"
+      style="cursor:pointer; text-align:left; border:1px solid var(--border-warning); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-warning); color:var(--text-warning);">Toca Salesforce</span>
+      <i class="ti ti-list-check" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">El alcance</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Lo que entra y lo que no. Cambia las historias del deal.</span>
+    </button>
+
+    <button type="button" onclick="sendPrompt('Quiero ajustar otra cosa del entregable: ')"
+      style="cursor:pointer; text-align:left; border:1px dashed var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-pencil" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Lo escribo yo</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Dilo con tus palabras y lo interpreto.</span>
+    </button>
+
+  </div>
+</div>

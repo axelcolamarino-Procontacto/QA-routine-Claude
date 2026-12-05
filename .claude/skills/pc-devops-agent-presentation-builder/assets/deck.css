@@ -1,0 +1,170 @@
+/* Motor visual de la presentación de un agente. Los colores salen de las variables --c-* que
+   armar_deck.py pone en :root según la paleta del agente. No tocar valores sueltos acá: se cambian
+   en la paleta. Lámina = 1920x1080, se escala al tamaño de la ventana. */
+* { box-sizing:border-box; }
+h1, h2, h3, h4, p, ul, ol, table, figure, blockquote { margin:0; }
+ul, ol { padding-left:1.2em; }
+html, body { margin:0; padding:0; background:var(--c-fondo0); height:100%; overflow:hidden; }
+body { font-family:'IBM Plex Sans', Verdana, sans-serif; color:var(--c-texto); }
+
+#escenario { position:fixed; left:0; top:0; right:0; bottom:52px; overflow:hidden; }
+#pista { position:absolute; left:0; top:0; width:1920px; transform-origin:top left; }
+section { position:absolute !important; left:0; top:0; width:1920px !important; height:1080px !important;
+          overflow:hidden; display:none !important; flex-direction:column; gap:20px;
+          background:var(--c-base); color:var(--c-texto); padding:64px 128px 160px; }
+section.activa { display:flex !important; }
+section.portada { background:linear-gradient(160deg, var(--c-fondo0) 0%, var(--c-fondo1) 58%, var(--c-fondo2) 100%);
+                  padding:96px 128px 160px; justify-content:space-between; gap:44px; }
+
+/* Cabeceras */
+.ceja { font-size:24px; font-weight:600; letter-spacing:3px; text-transform:uppercase; color:var(--c-claro); }
+.cab { display:flex; gap:20px; align-items:baseline; }
+.cab h2 { flex:1; font-size:40px; font-weight:600; line-height:1.1; color:var(--c-texto); }
+.portada .top { display:flex; gap:56px; align-items:center; }
+.portada .top .txt { flex:1; display:flex; flex-direction:column; gap:14px; }
+.portada h1 { font-size:70px; font-weight:600; line-height:1.05; color:var(--c-texto); }
+.portada .lede { font-size:28px; line-height:1.4; color:var(--c-texto2); }
+.pie { position:absolute; left:128px; bottom:64px; width:1400px; font-size:24px; color:var(--c-pie); }
+.pag { position:absolute; right:128px; bottom:64px; width:120px; text-align:right; font-size:24px; color:var(--c-pie); }
+
+/* Flujo de la portada: tarjetas unidas por conectores con un pulso que viaja */
+#flujo { position:relative; padding-bottom:112px; }
+#flujo.sin-retorno { padding-bottom:0; }
+#flujo .fila { display:flex; align-items:stretch; }
+#flujo .paso { flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; background:var(--c-tarjeta);
+               padding:22px 20px; border:1px solid var(--c-borde); border-radius:16px; position:relative;
+               animation:brilla var(--ciclo) var(--d) infinite; }
+#flujo .paso.dest { background:var(--c-tarjeta2); border-color:var(--c-acento); }
+#flujo .paso .et { font-size:24px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--c-etiqueta); }
+#flujo .paso.dest .et { color:var(--c-claro); }
+#flujo .paso h3 { font-size:28px; font-weight:600; color:var(--c-texto); }
+#flujo .paso .tx { font-size:24px; line-height:1.3; color:var(--c-tenue); }
+#flujo .paso.dest .tx { color:var(--c-texto2); }
+#flujo .con { position:relative; width:56px; flex:none; align-self:center; height:24px; }
+#flujo .lin { position:absolute; left:0; right:14px; top:11px; height:2px; background:linear-gradient(90deg,var(--c-acento),var(--c-claro)); border-radius:2px; }
+#flujo .punta { position:absolute; right:0; top:3px; border-left:14px solid var(--c-claro); border-top:9px solid transparent; border-bottom:9px solid transparent; }
+#flujo .viaja { position:absolute; left:0; top:6px; width:12px; height:12px; border-radius:50%; background:#fff; box-shadow:0 0 14px 4px var(--c-claro); opacity:0; animation:viaja var(--ciclo) var(--d) infinite; }
+#flujo .num { position:absolute; top:-16px; left:18px; width:32px; height:32px; border-radius:50%; background:var(--c-acento); color:#fff; font-size:20px; font-weight:700; display:flex; align-items:center; justify-content:center; border:2px solid var(--c-base); }
+#flujo .logo { position:absolute; top:14px; right:14px; width:40px; height:40px; border-radius:10px; background:#fff; display:flex; align-items:center; justify-content:center; }
+#flujo .logo.img { background:none; }
+#flujo .logo.img img { width:40px; height:40px; border-radius:10px; display:block; object-fit:cover; }
+#flujo .logo + .logo { right:62px; }
+#flujo .retorno { position:absolute; bottom:0; height:56px; border:2px dashed var(--c-acento); border-top:none; border-radius:0 0 18px 18px; }
+#flujo .retorno::before { content:''; position:absolute; left:-9px; top:-14px; border-bottom:14px solid var(--c-claro); border-left:8px solid transparent; border-right:8px solid transparent; }
+#flujo .retorno span { position:absolute; left:50%; top:calc(100% + 10px); transform:translateX(-50%); font-size:24px; color:var(--c-claro); white-space:nowrap; }
+@keyframes viaja { 0%{ left:0; opacity:0;} 3%{opacity:1;} 14%{ left:calc(100% - 14px); opacity:1;} 17%,100%{ left:calc(100% - 14px); opacity:0;} }
+@keyframes brilla { 0%,100%{ box-shadow:none;} 4%,12%{ box-shadow:0 0 0 2px var(--c-claro), 0 0 28px var(--c-brillo);} 20%{ box-shadow:none;} }
+
+/* Tarjetas sueltas (lámina «tarjetas») */
+.grilla { display:grid; gap:24px; }
+.tarj { background:var(--c-tarjeta); border:1px solid var(--c-borde); border-radius:16px; padding:26px 26px; display:flex; flex-direction:column; gap:10px; position:relative; }
+.tarj .et { font-size:22px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--c-etiqueta); }
+.tarj h3 { font-size:30px; font-weight:600; color:var(--c-texto); }
+.tarj .tx { font-size:24px; line-height:1.35; color:var(--c-tenue); }
+.tarj.dest { background:var(--c-tarjeta2); border-color:var(--c-acento); }
+
+/* Imitación de Slack (colores reales de Slack en modo oscuro: no dependen de la paleta) */
+.slack { position:relative; display:flex; flex-direction:column; gap:26px; background:#1A1D21; padding:24px 26px 26px; border:1px solid #35373B; border-radius:14px; box-shadow:0 20px 56px rgba(0,0,0,.55); }
+.msg { display:flex; gap:16px; max-width:1240px; }
+.msg > img.av { width:52px; height:52px; flex:none; object-fit:cover; border-radius:10px; }
+.msg .cuerpo-m { flex:1; display:flex; flex-direction:column; gap:12px; }
+.msg .quien { font-size:24px; }
+.msg .quien b { color:#FFFFFF; }
+.msg .app { color:#ABABAD; background:#2C2F33; padding:1px 8px; border-radius:6px; font-size:20px; }
+.msg .hora { color:#ABABAD; font-size:20px; }
+.s-texto { font-size:24px; line-height:1.4; color:#D1D2D3; }
+.s-texto b { color:#FFFFFF; }
+.s-titulo { font-size:30px; font-weight:700; color:#FFFFFF; }
+.s-nota { font-size:22px; color:#ABABAD; }
+.men { color:#7FC1FF; background:rgb(24,50,80); padding:0 6px; border-radius:5px; }
+.lnk { color:#1D9BD1; text-decoration:underline; }
+.cod { font-family:'JetBrains Mono',monospace; font-size:21px; color:#F2C97D; background:#2C2F33; padding:1px 7px; border-radius:5px; }
+.chips { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.chip { font-size:23px; font-weight:600; padding:3px 10px; border-radius:6px; }
+.chip.verde { color:rgb(104,200,150); background:rgb(24,52,38); }
+.chip.rojo { color:rgb(240,140,140); background:rgb(66,28,30); }
+.chip.amarillo { color:rgb(240,200,110); background:rgb(64,52,20); }
+.chip.azul { color:rgb(150,160,255); background:rgb(30,34,80); }
+.chip.celeste { color:rgb(95,205,220); background:rgb(18,52,58); }
+.chip.gris { color:rgb(205,205,205); background:rgb(48,50,54); }
+.chip.violeta { color:rgb(196,160,255); background:rgb(46,30,80); }
+.btns { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+.btn { display:inline-block; font-size:23px; font-weight:600; line-height:1.25; padding:8px 18px; border-radius:7px; white-space:nowrap; background:#1A1D21; color:#FFFFFF; border:1px solid #6A6C6F; }
+.btn.primario { background:#007A5A; border-color:#007A5A; }
+.btn.peligro { color:rgb(240,130,130); border-color:rgb(200,80,80); }
+.tabla { border:1px solid #4A4D52; border-radius:8px; overflow:hidden; background:#1A1D21; }
+.tabla .tf { display:flex; border-top:1px solid #4A4D52; }
+.tabla .tf.th { background:#222529; border-top:0; }
+.tabla .tf > div { flex:var(--f,1); font-size:23px; color:#D1D2D3; padding:6px 14px; }
+.tabla .tf.th > div { font-weight:700; color:#FFFFFF; }
+.desp { border:1px solid #4A4D52; border-radius:12px; padding:12px 18px; background:#1A1D21; }
+.desp .dt { display:flex; justify-content:space-between; font-size:24px; font-weight:700; color:#FFFFFF; }
+.desp .dt span { color:#ABABAD; font-weight:400; }
+.desp .dd { font-size:23px; line-height:1.4; color:#D1D2D3; padding-top:6px; font-style:italic; }
+.resp { font-size:22px; color:#1D9BD1; }
+
+/* Lo que el avatar va mirando se ilumina un momento */
+.obj { border-radius:10px; margin:-8px -12px; padding:8px 12px; display:flex; flex-direction:column; gap:10px; }
+.obj.mira { animation:resalta 3s ease-out; }
+@keyframes resalta { 0%{ background:transparent; box-shadow:none;}
+  18%,68%{ background:var(--c-brillo2); box-shadow:0 0 0 2px var(--c-claro), 0 0 28px var(--c-brillo);}
+  100%{ background:transparent; box-shadow:none;} }
+
+/* Lámina «dm»: la charla entra como en Slack */
+.dm { position:relative; display:flex; flex-direction:column; background:#1A1D21; border:1px solid #35373B; border-radius:14px; box-shadow:0 20px 56px rgba(0,0,0,.55); overflow:hidden; }
+.dm .barra-dm { display:flex; align-items:center; gap:14px; padding:16px 26px; border-bottom:1px solid #35373B; }
+.dm .barra-dm img { width:34px; height:34px; object-fit:cover; border-radius:8px; }
+.dm .barra-dm b { font-size:26px; color:#FFFFFF; }
+.dm .barra-dm i { width:12px; height:12px; border-radius:50%; background:#2BAC76; }
+.dm .barra-dm span { font-size:22px; color:#ABABAD; }
+.dm .charla { display:flex; flex-direction:column; gap:22px; padding:22px 26px 18px; }
+.dm .dmt { font-size:24px; color:#D1D2D3; }
+.dm .dmt b { color:#FFFFFF; }
+.dm .dmd { font-size:22px; color:#ABABAD; padding-left:22px; }
+.dm .m1 { animation:entra .5s .3s both; }
+.dm .tipea { display:flex; gap:10px; align-items:center; padding-left:68px; height:0; overflow:hidden; animation:tipea 1.5s .9s both; }
+.dm .tipea p { font-size:21px; color:#ABABAD; }
+.dm .pt { width:9px; height:9px; border-radius:50%; background:#ABABAD; animation:salta .9s infinite; }
+.dm .m2 { animation:entra .5s 2.3s both; }
+.dm .dmi { animation:entra .45s calc(2.6s + var(--n) * .22s) both; }
+.dm .dmi.obj.mira { animation:entra .45s calc(2.6s + var(--n) * .22s) both, resalta 3s ease-out; }
+@keyframes entra { from{ opacity:0; transform:translateY(18px);} to{ opacity:1; transform:none;} }
+@keyframes tipea { 0%{ height:0; opacity:0;} 10%,85%{ height:30px; opacity:1;} 100%{ height:0; opacity:0;} }
+@keyframes salta { 0%,60%,100%{ transform:translateY(0); opacity:.5;} 30%{ transform:translateY(-6px); opacity:1;} }
+
+/* Lugar del avatar en una lámina (el avatar viaja ahí al entrar) */
+.slot-avatar { position:absolute; right:110px; top:260px; width:220px; height:220px; pointer-events:none; }
+
+/* Avatar vivo: flota, respira y mira lo que se ilumina */
+#avatar { position:absolute; left:0; top:0; width:260px; height:260px; transform-origin:0 0; z-index:5; pointer-events:none; will-change:transform; forced-color-adjust:none; }
+#avatar .aura { position:absolute; inset:-26px; border-radius:50%; background:radial-gradient(circle, var(--c-brillo) 0%, transparent 68%); animation:aura 4.2s ease-in-out infinite; }
+#avatar .cuerpo { position:absolute; inset:0; border-radius:36px; border:1px solid var(--c-borde); overflow:hidden; animation:flota 5.2s ease-in-out infinite; transform-origin:50% 90%; }
+#avatar .mov { position:absolute; inset:0; transform:translate(var(--px,0px),var(--py,0px)) scale(1.05); transition:transform .25s ease-out; }
+#avatar .mov img, #avatar .mov svg { width:100%; height:100%; object-fit:cover; display:block; }
+#avatar .chispa { position:absolute; width:7px; height:7px; border-radius:50%; background:#fff; box-shadow:0 0 12px 3px var(--c-claro); opacity:0; }
+#avatar .c1 { left:-16px; top:46%; animation:chispa 6s 0s infinite; }
+#avatar .c2 { right:-14px; top:28%; animation:chispa 7s 2.2s infinite; }
+#avatar .c3 { right:22%; bottom:-14px; animation:chispa 6.5s 4s infinite; }
+@keyframes flota { 0%,100%{ transform:translateY(0) rotate(-.6deg);} 50%{ transform:translateY(-9px) rotate(.6deg) scale(1.012);} }
+@keyframes aura { 0%,100%{ opacity:.55; transform:scale(.96);} 50%{ opacity:1; transform:scale(1.06);} }
+@keyframes chispa { 0%{ opacity:0; transform:translateY(8px) scale(.5);} 20%{ opacity:1;} 60%{ opacity:.8; transform:translateY(-22px) scale(1);} 100%{ opacity:0; transform:translateY(-38px) scale(.4);} }
+
+/* Navegación: puntos abajo al centro */
+#barra { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); display:flex; gap:12px; align-items:center; z-index:9; }
+#barra i.pt { position:relative; display:block; width:12px; height:12px; border-radius:50%; border:1.5px solid rgba(232,234,237,.85); background:transparent; cursor:pointer; }
+#barra i.pt::after { content:''; position:absolute; inset:-10px; }
+#barra i.pt.on { background:rgba(232,234,237,.95); }
+
+/* Transición entre láminas */
+section.activa { animation:laminaIn .65s cubic-bezier(.2,.7,.2,1) both; }
+body.atras section.activa { animation-name:laminaInAtras; }
+@keyframes laminaIn { from{ opacity:0; transform:translateX(70px) scale(.985); filter:blur(6px);} to{ opacity:1; transform:none; filter:none;} }
+@keyframes laminaInAtras { from{ opacity:0; transform:translateX(-70px) scale(.985); filter:blur(6px);} to{ opacity:1; transform:none; filter:none;} }
+
+@media (prefers-reduced-motion: reduce) {
+  section.activa, #avatar, #avatar *, #flujo .paso, .dm .m1, .dm .m2, .dm .dmi { animation:none !important; }
+  #flujo .viaja, #avatar .chispa, .dm .tipea { display:none; }
+}
+.tarj.obj { margin:0; padding:26px; }
+.l-tarjetas .grilla { flex:1; align-content:center; }
+.l-tarjetas .tarj { padding:34px 30px; min-height:240px; }

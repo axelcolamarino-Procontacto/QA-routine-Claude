@@ -1,0 +1,28 @@
+{
+  "_que_es": "El vocabulario de <meta name=\"pc-artefacto\"> como DATO, con la carpeta de fase donde se publica cada tipo. Es la misma tabla que artifact-publish.md §4-bis; si cambia una, cambia la otra. El gestor tiene un espejo en app/tipos.py (procontacto-artifacts) y un test que falla si las claves se desalinean. carpeta=null: no tiene fase fija (atlas va a la RAIZ del workspace; deck, informe y otro van donde corresponda o sin carpeta). porProyecto: uno = el proyecto tiene un solo artefacto de ese tipo (si ya hay más de uno, el skill ofrece fusionar y archivar, artifact-publish.md §3-ter); varios = puede haber varios. Es el valor por defecto del tipo: la línea «Único por proyecto: sí/no» del SKILL.md de cada productor manda sobre él.",
+  "carpetas": ["00 · Comercial", "01 · Sprint 0 – Diseño", "02 · Gobierno", "03 · Ejecución", "04 · UAT", "05 · Go-live y cierre", "99 · Insumos del cliente"],
+  "tipos": [
+    {"clave": "sow-comercial", "nombre": "SOW comercial", "carpeta": "00 · Comercial", "porProyecto": "uno", "productores": ["pc-sales-sf-sow-builder"]},
+    {"clave": "propuesta", "nombre": "Propuesta comercial", "carpeta": "00 · Comercial", "porProyecto": "varios", "productores": ["pc-sales-presentation-builder"]},
+    {"clave": "atlas", "nombre": "Atlas del proyecto", "carpeta": null, "porProyecto": "uno", "productores": ["pc-delivery-atlas-client-creator", "pc-delivery-atlas-version-manager"]},
+    {"clave": "as-is", "nombre": "Proceso AS-IS", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "to-be", "nombre": "Proceso TO-BE", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "estados", "nombre": "Diagrama de estados", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "wireframes", "nombre": "Set de wireframes", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-crm-salesforce-wireframe-builder"]},
+    {"clave": "erd", "nombre": "Modelo de datos (ERD)", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "ddd", "nombre": "Diccionario de datos", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "uno", "productores": ["pc-crm-salesforce-data-dictionary-generator"]},
+    {"clave": "arquitectura", "nombre": "Diagrama de arquitectura", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "interfaces", "nombre": "Acuerdo de interfaces", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "uno", "productores": ["pc-delivery-atlas-integration-architect", "pc-delivery-interfaces-generator"]},
+    {"clave": "secuencia", "nombre": "Secuencia de integración", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "varios", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "permisos", "nombre": "Arquitectura de permisos", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "uno", "productores": ["pc-crm-salesforce-perm-architect"]},
+    {"clave": "historias", "nombre": "Historias de usuario", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "uno", "productores": ["pc-crm-userstory-generator"]},
+    {"clave": "sow-refinado", "nombre": "SOW refinado", "carpeta": "01 · Sprint 0 – Diseño", "porProyecto": "uno", "productores": ["pc-delivery-salesforce-sow-generator"]},
+    {"clave": "cronograma", "nombre": "Cronograma", "carpeta": "02 · Gobierno", "porProyecto": "uno", "productores": ["pc-meta-mermaid-diagram-builder"]},
+    {"clave": "adr", "nombre": "Documento técnico (ADR)", "carpeta": "03 · Ejecución", "porProyecto": "varios", "productores": ["pc-admin-interno-adr-generator"]},
+    {"clave": "plan-agente", "nombre": "Plan del agente", "carpeta": "03 · Ejecución", "porProyecto": "varios", "productores": ["pc-devops-agent-plan-builder"]},
+    {"clave": "caso-exito", "nombre": "Caso de éxito", "carpeta": "05 · Go-live y cierre", "porProyecto": "uno", "productores": ["pc-marketing-salesforce-success-case-generator"]},
+    {"clave": "deck", "nombre": "Presentación", "carpeta": null, "porProyecto": "varios", "productores": ["pc-sales-presentation-builder", "pc-delivery-presentation-builder", "pc-meta-presentation-builder"]},
+    {"clave": "informe", "nombre": "Informe", "carpeta": null, "porProyecto": "varios", "productores": ["pc-admin-interno-esignature-orchestrator", "pc-admin-interno-referralfee-orchestrator", "pc-data-cloud-model-auditor", "pc-meta-briefing-generator", "pc-sales-sf-account-builder", "pc-sales-sf-quote-builder"]},
+    {"clave": "otro", "nombre": "Otro", "carpeta": null, "porProyecto": "varios", "productores": []}
+  ]
+}

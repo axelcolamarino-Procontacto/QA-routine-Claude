@@ -1,0 +1,64 @@
+{
+  "_aviso": "EJEMPLO FICTICIO. Muestra la forma de la especificación, no su contenido: no copies textos, nombres, claves ni horarios de acá. Todo sale de lo que hace el agente real.",
+  "agente": "Agente Ejemplo",
+  "nombre_slack": "Ejemplo Agent",
+  "descripcion": "Recibe un pedido desde Slack, lee las fuentes del proyecto, arma una propuesta y, cuando una persona la aprueba, la ejecuta y avisa el resultado en el mismo hilo.",
+  "paleta": "violeta",
+  "persona": { "nombre": "Persona del equipo" },
+  "laminas": [
+    {
+      "tipo": "portada",
+      "pasos": [
+        { "etiqueta": "Entrada", "titulo": "Slack", "texto": "El pedido llega por mención en un canal o por mensaje directo.", "logo": "slack" },
+        { "etiqueta": "Lectura", "titulo": "Fuentes", "texto": "Lee las historias, los documentos del gestor y lo que ya existe.", "logo": "jira" },
+        { "etiqueta": "Propuesta", "titulo": "Plan", "texto": "Publica una propuesta con lo que va a hacer y espera la aprobación.", "destacado": true },
+        { "etiqueta": "Ejecución", "titulo": "Resultado", "texto": "Ejecuta lo aprobado y deja el resultado en el hilo." }
+      ],
+      "retorno": { "texto": "Si piden cambios, rehace la propuesta", "desde": 3, "hasta": 2 },
+      "pie": "Nada se ejecuta sin la aprobación de una persona."
+    },
+    {
+      "tipo": "slack",
+      "ceja": "La propuesta",
+      "titulo": "El agente publica la propuesta con un botón para aprobarla",
+      "mensajes": [
+        { "autor": "persona", "hora": "09:12", "bloques": [ { "tipo": "texto", "texto": "@[Ejemplo Agent] armá la propuesta para [[EJ-101]]" } ] },
+        { "autor": "agente", "hora": "09:14", "bloques": [
+          { "tipo": "titulo", "texto": "Propuesta · EJ-101", "resaltar": true },
+          { "tipo": "chips", "chips": [ ["Historia de usuario", "azul"], ["versión 1", "gris"], ["validada", "verde"] ] },
+          { "tipo": "tabla", "columnas": ["Componente", "Qué hace"], "anchos": [1, 2.2], "resaltar": true, "filas": [
+            ["Objeto nuevo", "Guarda los pedidos con su estado"],
+            ["Regla", "No deja cerrar un pedido sin fecha {amarillo:a confirmar}"]
+          ] },
+          { "tipo": "desplegable", "titulo": "Consultas al cliente", "texto": "¿El pedido puede quedar sin responsable?", "abierto": true },
+          { "tipo": "botones", "botones": [ ["Aprobar", "primario"], ["Solicitar cambios", "normal"] ], "resaltar": true },
+          { "tipo": "respuestas", "n": 2 }
+        ] }
+      ],
+      "pie": "Propuesta de ejemplo."
+    },
+    {
+      "tipo": "tarjetas",
+      "ceja": "Después de aprobar",
+      "titulo": "Qué pasa cuando una persona aprueba",
+      "columnas": 3,
+      "tarjetas": [
+        { "etiqueta": "1", "titulo": "Ejecuta", "texto": "Aplica solo lo aprobado." },
+        { "etiqueta": "2", "titulo": "Verifica", "texto": "Revisa que quedó como se pidió.", "destacado": true },
+        { "etiqueta": "3", "titulo": "Avisa", "texto": "Deja el resultado en el hilo." }
+      ]
+    },
+    {
+      "tipo": "dm",
+      "ceja": "Por mensaje directo",
+      "titulo": "Por privado se le escribe sin mencionarlo, en lenguaje natural",
+      "pedidos": [
+        { "titulo": "Pedir una propuesta", "ejemplo": "armá la propuesta de EJ-101", "detalle": "Lee las fuentes y publica la propuesta." },
+        { "titulo": "Consultar el estado", "ejemplo": "¿cómo va EJ-101?", "detalle": "Cuenta en qué paso está." },
+        { "titulo": "Detener", "ejemplo": "frená EJ-101", "detalle": "Corta lo que está haciendo." }
+      ],
+      "cierre": "En un canal hay que mencionarlo.",
+      "pie": "Ejemplo de conversación por privado."
+    }
+  ]
+}

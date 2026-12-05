@@ -1,0 +1,50 @@
+<!-- EXPORTAR — lo dispara la tarjeta "Exportar" del widget de cierre.
+     REEMPLAZA a _shared/presentation-builder/assets/exportar-deck.html (retirado 22-ago-2026):
+     había dos pantallas de exportar diciendo casi lo mismo y se despegaban con cada edición.
+     Sus botones "ajustar" y "ninguno" ya no van acá: ajustar es una tarjeta del widget de
+     cierre, y "ninguno" es simplemente no clickear nada.
+
+     Exportar EXIGE haber publicado: sin original en el gestor, el archivo que circula no tiene
+     nada identificable detrás. Los formatos son los que el exportador realmente genera
+     (deck-engine/scripts/export-deck.mjs: pdf, png, jpg, pptx) más el HTML original.
+
+     NO ofrezcas Google Slides: el conector de Drive no convierte binarios, así que un .pptx
+     subido queda como archivo adjunto, no como presentación editable. Sería prometer algo
+     que no pasa.
+
+     Cada skill adapta las etiquetas a SU entregable: donde el deck dice "slide", un SOW dice
+     "página". Lo que no cambia son los formatos ni las advertencias.
+     Mismo lenguaje visual que el resto del módulo (ver link-publicado.html). -->
+<h2 class="sr-only">Elegir en qué formato exportar el entregable ya publicado: PDF, PowerPoint, imágenes o HTML autocontenido</h2>
+<div style="padding:0.5rem 0; font-family:var(--font-sans); display:flex; flex-direction:column; gap:14px;">
+  <div>
+    <div style="font-size:16px; font-weight:500; color:var(--text-primary);">¿En qué formato lo exportas?</div>
+    <div style="font-size:13px; color:var(--text-muted); margin-top:3px;">Todos salen del mismo original publicado, así que ninguno puede verse distinto. Las animaciones no viajan: cada slide se captura en su estado final.</div>
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+    <button type="button" onclick="sendPrompt('Exporta el entregable a PDF y déjamelo acá.')" style="cursor:pointer; text-align:left; border:1px solid var(--border-accent); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-accent); color:var(--text-accent);">El más pedido</span>
+      <i class="ti ti-file-type-pdf" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">PDF</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Una página por slide, con el texto seleccionable.</span></button>
+
+    <button type="button" onclick="sendPrompt('Exporta el entregable a PowerPoint (.pptx) y déjamelo acá.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-file-type-ppt" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">PowerPoint</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Un slide por diapositiva. El texto no queda editable.</span></button>
+
+    <button type="button" onclick="sendPrompt('Exporta el entregable a imágenes, una por slide.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-photo" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Imágenes</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">PNG o JPG de 1920×1080, una por slide.</span></button>
+
+    <button type="button" onclick="sendPrompt('Déjame el entregable como archivo HTML autocontenido.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-file-code" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">HTML autocontenido</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Un archivo con todo adentro. Conserva las animaciones.</span></button>
+  </div>
+  <div style="display:flex; gap:9px; align-items:flex-start; font-size:12.5px; color:var(--text-muted); line-height:1.5;">
+    <i class="ti ti-info-circle" style="font-size:15px; flex:0 0 auto; margin-top:1px;" aria-hidden="true"></i>
+    <span>El original sigue siendo el link del gestor: si algo cambia, se corrige ahí y se vuelve a exportar. El archivo que bajes hoy no se actualiza solo.</span>
+  </div>
+</div>

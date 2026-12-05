@@ -1,0 +1,50 @@
+<!-- VINCULAR — lo dispara la tarjeta "Vincular" del widget de cierre.
+     NO es un buscador vacío: llega con los candidatos YA detectados. Antes de mostrarlo,
+     resuelve de dónde salió el entregable (la Opp de la Quote con que se armó, el Project__c,
+     el proyecto Jira de la cuenta) y arma una tarjeta por candidato.
+
+     Tres reglas que lo hacen confiable:
+       1. Cada candidato muestra su EVIDENCIA — por qué se propone. Sin evidencia, quien
+          confirma no puede detectar que es el destino equivocado hasta después de escribir.
+       2. Se muestra el write EXACTO antes de escribir. `Value__c` va el Id o uuid EN CRUDO:
+          `Link__c` y `Name` son fórmula/auto y nunca se escriben.
+       3. Si no hay candidato, se dice y NO se ofrece crearlo — por eso esa tarjeta es un
+          <div> gris y no un botón. Un proyecto Jira no se crea para guardar un entregable:
+          eso lo decide PMO.
+
+     Slots: {{OPP_NOMBRE}} {{OPP_EVIDENCIA}} {{ASSET_TYPE}} {{ASSET_VALUE}} {{ASSET_DESC}}
+            {{JIRA_ESTADO}} {{JIRA_NOTA}}
+     Mismo lenguaje visual que el resto del módulo (ver link-publicado.html). -->
+<h2 class="sr-only">Elegir a dónde vincular el artefacto: la oportunidad de Salesforce sugerida, el proyecto de Jira, otro destino a buscar, o dejarlo para después</h2>
+<div style="padding:0.5rem 0; font-family:var(--font-sans); display:flex; flex-direction:column; gap:14px;">
+  <div>
+    <div style="font-size:16px; font-weight:500; color:var(--text-primary);">¿A dónde lo vinculo?</div>
+    <div style="font-size:13px; color:var(--text-muted); margin-top:3px;">Sin vincular, el entregable existe pero nadie lo encuentra desde el deal ni desde el proyecto.</div>
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
+
+    <button type="button" onclick="sendPrompt('Vincula el artefacto a la Opportunity {{OPP_NOMBRE}} como Project_Asset__c.')" style="cursor:pointer; text-align:left; border:1px solid var(--border-accent); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-accent); color:var(--text-accent);">Sugerido</span>
+      <i class="ti ti-brand-salesforce" style="font-size:19px; color:var(--text-accent);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">{{OPP_NOMBRE}}</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">{{OPP_EVIDENCIA}}</span>
+      <span style="display:block; font-family:var(--font-mono); font-size:11px; color:var(--text-muted); background:var(--surface-0); border:1px solid var(--border); border-radius:8px; padding:7px 9px; line-height:1.55; margin-top:2px;">Type__c={{ASSET_TYPE}}<br>Value__c={{ASSET_VALUE}} · Description__c="{{ASSET_DESC}}"</span></button>
+
+    <div style="border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--surface-0); color:var(--text-muted); border:1px solid var(--border);">{{JIRA_ESTADO}}</span>
+      <i class="ti ti-brand-jira" style="font-size:19px; color:var(--text-muted);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-muted);">Proyecto de Jira</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">{{JIRA_NOTA}}</span></div>
+
+    <button type="button" onclick="sendPrompt('Vincúlalo a otro destino: ayúdame a buscar la Opportunity o el proyecto correcto.')" style="cursor:pointer; text-align:left; border:1px dashed var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-search" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Es otro, búscalo</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Si la sugerencia no es el destino correcto.</span></button>
+
+    <button type="button" onclick="sendPrompt('No lo vincules por ahora.')" style="cursor:pointer; text-align:left; border:1px dashed var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-clock" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Ahora no</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Queda registrado como pendiente.</span></button>
+
+  </div>
+</div>

@@ -1,0 +1,32 @@
+<!-- COMPARTIR — lo dispara la tarjeta "Compartir" del widget de cierre.
+     Pregunta con quién, y nada más: el email y el permiso se piden en el chat después del clic.
+     Dos mecanismos distintos del gestor, y por eso son dos tarjetas:
+       compartir_artefacto        → persona de ProContacto, por email, read | edit
+       publicar_artefacto_publico → enlace aparte, sólo lectura, con contraseña fuerte
+     No decidas cuál corresponde: exponer un entregable fuera de ProContacto es decisión
+     de la persona, no del skill. Por eso esa tarjeta lleva borde de advertencia.
+     Mismo lenguaje visual que el resto del módulo (ver link-publicado.html). -->
+<h2 class="sr-only">Elegir con quién compartir el artefacto: alguien de ProContacto por email, o un enlace público con contraseña para el cliente</h2>
+<div style="padding:0.5rem 0; font-family:var(--font-sans); display:flex; flex-direction:column; gap:14px;">
+  <div>
+    <div style="font-size:16px; font-weight:500; color:var(--text-primary);">¿Con quién lo compartes?</div>
+    <div style="font-size:13px; color:var(--text-muted); margin-top:3px;">Son dos mecanismos distintos: uno da acceso a una persona, el otro crea un enlace aparte.</div>
+  </div>
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+    <button type="button" onclick="sendPrompt('Comparte este artefacto con alguien de ProContacto — pregúntame el email y si va con permiso de lectura o edición.')" style="cursor:pointer; text-align:left; border:1px solid var(--border-accent); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-building" style="font-size:19px; color:var(--text-accent);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Alguien de ProContacto</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Acceso por email, con permiso de lectura o edición.</span></button>
+
+    <button type="button" onclick="sendPrompt('Genera el enlace público con contraseña de este artefacto para mandarle al cliente.')" style="cursor:pointer; text-align:left; border:1px solid var(--border-warning); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <span style="align-self:flex-start; font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-warning); color:var(--text-warning);">Sale de ProContacto</span>
+      <i class="ti ti-world" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">El cliente</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Enlace aparte, sólo lectura, con contraseña. Van por separado.</span></button>
+
+    <button type="button" onclick="sendPrompt('Muéstrame quién tiene acceso hoy a este artefacto.')" style="cursor:pointer; text-align:left; border:1px dashed var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-eye" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Ver quién tiene acceso</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Antes de sumar a alguien más.</span></button>
+  </div>
+</div>

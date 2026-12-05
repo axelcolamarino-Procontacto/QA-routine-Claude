@@ -1,0 +1,65 @@
+<!-- CIERRE DE TODA PUBLICACIÓN — se muestra con mcp__visualize__show_widget y es lo ÚLTIMO
+     de la respuesta: después de este widget no va texto.
+
+     Lenguaje visual común a los cinco widgets de este módulo:
+       TARJETA (grilla de 230px) = abre una pantalla de elección
+       texto chico               = acción inmediata, no abre nada
+       borde de acento           = la opción recomendada o sugerida
+       borde de advertencia      = tiene consecuencia fuera del entregable
+       borde punteado            = salida lateral, no es el camino principal
+
+     Slots: {{TITULO}} {{URL}} {{URL_CORTA}} {{VERSION}} {{ESTADO}} {{VISIBILIDAD}}
+       {{ESTADO}}      "versión nueva" | "artefacto nuevo"
+       {{VISIBILIDAD}} "privado" | "compartido" | "enlace público"
+
+     El link va TAMBIÉN escrito en el texto del chat: un widget no se cita ni se busca en el
+     historial. El widget es el cierre, no el único registro. -->
+<h2 class="sr-only">Artefacto publicado en el gestor de ProContacto: {{TITULO}}, {{VERSION}}, con acciones para compartir, exportar, ajustar o vincular</h2>
+<div style="padding:0.5rem 0; font-family:var(--font-sans); display:flex; flex-direction:column; gap:14px;">
+
+  <div style="border:1px solid var(--border); border-radius:12px; background:var(--surface-1); padding:14px 16px; display:flex; flex-direction:column; gap:9px;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <i class="ti ti-circle-check" style="font-size:16px; color:var(--text-success);" aria-hidden="true"></i>
+      <span style="font-size:13px; font-weight:500; color:var(--text-success);">Publicado en el gestor de ProContacto</span>
+      <span style="font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--bg-accent); color:var(--text-accent);">{{VERSION}} · {{ESTADO}}</span>
+      <span style="font-size:11px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--surface-0); color:var(--text-muted); border:1px solid var(--border);">{{VISIBILIDAD}}</span>
+    </div>
+    <div style="font-size:14.5px; font-weight:500; color:var(--text-primary);">{{TITULO}}</div>
+    <a href="{{URL}}" style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-accent); word-break:break-all; text-decoration:none; border-bottom:1px solid var(--border-accent); align-self:flex-start; line-height:1.6;">{{URL_CORTA}}</a>
+    <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-top:2px;">
+      <a href="{{URL}}" style="display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:500; color:var(--text-primary); text-decoration:none;"><i class="ti ti-external-link" style="font-size:14px;" aria-hidden="true"></i>Abrir</a>
+      <button type="button" id="pc-copy" style="display:inline-flex; align-items:center; gap:5px; font-family:inherit; font-size:12.5px; font-weight:500; color:var(--text-primary); background:none; border:none; cursor:pointer; padding:0;"><i class="ti ti-copy" style="font-size:14px;" aria-hidden="true"></i><span id="pc-copy-t">Copiar link</span></button>
+      <span style="font-size:12.5px; color:var(--text-muted);">La URL no cambia entre versiones.</span>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;">
+    <button type="button" onclick="sendPrompt('Quiero compartir este artefacto.')" style="cursor:pointer; text-align:left; border:1px solid var(--border-accent); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-users" style="font-size:19px; color:var(--text-accent);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Compartir</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Con alguien de ProContacto, o con el cliente.</span></button>
+    <button type="button" onclick="sendPrompt('Quiero exportar este entregable a otro formato.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-download" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Exportar</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">PDF, PowerPoint, imágenes o HTML.</span></button>
+    <button type="button" onclick="sendPrompt('Quiero ajustar el entregable y publicar una versión nueva.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-edit" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Ajustar</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Corregir y subir versión sobre la misma URL.</span></button>
+    <button type="button" onclick="sendPrompt('Vincula este artefacto al deal o al proyecto que corresponda.')" style="cursor:pointer; text-align:left; border:1px solid var(--border); border-radius:12px; padding:14px 16px; background:var(--surface-1); display:flex; flex-direction:column; gap:6px;">
+      <i class="ti ti-link" style="font-size:19px; color:var(--text-secondary);" aria-hidden="true"></i>
+      <span style="font-size:14px; font-weight:500; color:var(--text-primary);">Vincular</span>
+      <span style="font-size:12.5px; color:var(--text-muted); line-height:1.5;">Al deal en Salesforce o al proyecto en Jira.</span></button>
+  </div>
+</div>
+<script>
+document.getElementById('pc-copy').addEventListener('click', function(){
+  var url='{{URL}}', t=document.getElementById('pc-copy-t');
+  function ok(){t.textContent='Copiado';setTimeout(function(){t.textContent='Copiar link';},1800);}
+  function fail(){t.textContent='Cópialo de arriba';setTimeout(function(){t.textContent='Copiar link';},2600);}
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(ok,fail);return;}
+    var ta=document.createElement('textarea');ta.value=url;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();var d=document.execCommand('copy');document.body.removeChild(ta);d?ok():fail();
+  }catch(e){fail();}
+});
+</script>
